@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: zeroink-studio
+    runtime: python
+    plan: free
+    buildCommand: python3 -m py_compile server.py db.py validators.py sheet_parser.py export_zip.py
+    startCommand: python3 server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
