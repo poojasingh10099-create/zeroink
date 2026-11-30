@@ -25,6 +25,8 @@
       padding: 4px;
       flex-shrink: 0;
     }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
   </style>
 </head>
 <body>
@@ -40,18 +42,25 @@
     <div id="pubCardBox" class="card-box">
       <form id="pubForm" class="form-grid">
         <div class="field">
-          <label>Passport Photo * (Face clearly visible)</label>
+          <label>Passport Photo * (Tap Camera OR Choose from Gallery)</label>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
             <img id="pubPhotoPreview" class="person-thumb" style="width:76px;height:96px;" alt="Photo" />
-            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-              📷 Camera
-              <input type="file" id="pubPhotoCamInput" accept="image/*" capture="user" class="hidden" />
-            </label>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-              🖼️ Gallery
-              <input type="file" id="pubPhotoInput" accept="image/*" class="hidden" />
-            </label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;flex:1;">
+              <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                📷 Phone Camera
+                <input type="file" id="pubPhotoCamInput" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                🤳 Selfie Cam
+                <input type="file" id="pubPhotoSelfieInput" accept="image/*" capture="user" class="hidden" />
+              </label>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                🖼️ Gallery / Files
+                <input type="file" id="pubPhotoInput" accept="image/*" class="hidden" />
+              </label>
+            </div>
           </div>
+          <small style="color:var(--muted);font-size:11.5px;">If opened inside WhatsApp and Camera asks permission, tap <strong>⋮ → Open in Browser</strong> or use <strong>Gallery / Files</strong>.</small>
         </div>
 
         <div class="field">
@@ -187,6 +196,7 @@
     }
     document.getElementById("pubPhotoInput").addEventListener("change", handlePubFile);
     document.getElementById("pubPhotoCamInput").addEventListener("change", handlePubFile);
+    document.getElementById("pubPhotoSelfieInput").addEventListener("change", handlePubFile);
 
     const pCanvas = document.getElementById("pubCropCanvas");
     pCanvas.addEventListener("pointerdown", (e) => {

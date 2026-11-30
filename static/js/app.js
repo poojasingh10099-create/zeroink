@@ -43,8 +43,14 @@
     toast._t = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
+  const API_BASE = String(window.ZEROINK_API_BASE || "").replace(/\/+$/, "");
+
+  function apiUrl(path) {
+    return path.startsWith("http") ? path : `${API_BASE}${path}`;
+  }
+
   async function api(url, opts = {}) {
-    const res = await fetch(url, {
+    const res = await fetch(apiUrl(url), {
       headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
       ...opts,
     });
@@ -746,22 +752,26 @@
 
   async function startCameraStream() {
     stopCameraStream();
+    const fallbackBox = $("camFallbackBox");
+    if (fallbackBox) fallbackBox.classList.add("hidden");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      $("dlgCamera").close();
-      $("camNativeFallbackInput").click();
+      if (fallbackBox) fallbackBox.classList.remove("hidden");
+      $("camStatusText").textContent = "Tap 'Open Phone Camera' or 'Gallery / Files' below";
       return;
     }
     try {
+      $("camStatusText").textContent = "Starting live camera...";
       camStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: camFacing }, width: { ideal: 1080 }, height: { ideal: 1440 } },
         audio: false,
       });
       $("camVideo").srcObject = camStream;
-      $("camStatusText").textContent = "Center face inside the oval guide";
+      if (fallbackBox) fallbackBox.classList.add("hidden");
+      $("camStatusText").textContent = "Center face inside oval OR use Phone Camera below";
     } catch (_) {
-      // If camera permission blocked or non-HTTPS LAN phone, fall back to native mobile camera picker
-      $("dlgCamera").close();
-      $("camNativeFallbackInput").click();
+      // Never block or silently fail on phones: keep dialog open with native Camera & Gallery buttons
+      if (fallbackBox) fallbackBox.classList.remove("hidden");
+      $("camStatusText").textContent = "Tap 'Open Phone Camera' or 'Gallery / Files' below to add photo";
     }
   }
 
@@ -788,7 +798,9 @@
 
   $("btnCaptureCam").addEventListener("click", () => {
     const vid = $("camVideo");
-    if (!vid.videoWidth) return toast("Camera still starting...");
+    if (!vid.videoWidth) {
+      return toast("Live preview unavailable — tap 'Open Phone Camera' or 'Gallery' above!");
+    }
     const snap = document.createElement("canvas");
     snap.width = vid.videoWidth;
     snap.height = vid.videoHeight;
@@ -799,9 +811,17 @@
     openCropperFromDataUrl(dataUrl, camTarget);
   });
 
-  $("camNativeFallbackInput").addEventListener("change", (e) => {
-    openCropperFromFile(e.target.files[0], camTarget);
-    e.target.value = "";
+  ["camNativeFallbackInput", "camNativeSelfieInput", "camNativeGalleryInput"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      stopCameraStream();
+      $("dlgCamera").close();
+      openCropperFromFile(f, camTarget);
+      e.target.value = "";
+    });
   });
 
   // ================= RAPID SERIAL SNAPPER (IDSNAPPER SPLIT-SCREEN MODE) =================
@@ -832,7 +852,12 @@
 
   async function startSerialCamera() {
     stopSerialCamera();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    const fb = $("serialCamFallback");
+    if (fb) fb.classList.add("hidden");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (fb) fb.classList.remove("hidden");
+      return;
+    }
     try {
       serialState.stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: serialState.facing }, width: { ideal: 1080 }, height: { ideal: 1440 } },
@@ -840,7 +865,7 @@
       });
       $("serialVideo").srcObject = serialState.stream;
     } catch (_) {
-      // Headless or permission-denied fallback: File Snap button works seamlessly
+      if (fb) fb.classList.remove("hidden");
     }
   }
 
@@ -1366,7 +1391,9 @@
   $("btnSerialSnapNow").addEventListener("click", async () => {
     const vid = $("serialVideo");
     if (!vid.videoWidth) {
-      $("serialFileSnapInput").click();
+      const fb = $("serialCamFallback");
+      if (fb) fb.classList.remove("hidden");
+      toast("Tap '📷 Phone Camera' or '🖼️ Gallery' on screen!");
       return;
     }
     const snap = document.createElement("canvas");
@@ -1376,12 +1403,16 @@
     await saveSerialShot(snap.toDataURL("image/jpeg", 0.92));
   });
 
-  $("serialFileSnapInput").addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const raw = await readFileAsBase64(file);
-    await saveSerialShot(raw);
-    e.target.value = "";
+  ["serialFileSnapInput", "serialNativeCamInput", "serialPhoneCamFootInput", "serialGalleryFootInput"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const raw = await readFileAsBase64(file);
+      await saveSerialShot(raw);
+      e.target.value = "";
+    });
   });
 
   async function closeSerialSnapperAndRefresh() {
@@ -1495,7 +1526,8 @@
   // ================= SHARE FORM LINK =================
   $("btnShareForm").addEventListener("click", () => {
     if (!state.activeProject) return;
-    const url = `${location.origin}/form/${state.activeProject.share_token}`;
+    const publicBase = API_BASE || location.origin;
+    const url = `${publicBase}/form/${state.activeProject.share_token}`;
     $("shareUrlInput").value = url;
     const msg = encodeURIComponent(
       `Namaste! Kripya ${state.activeProject.org_name || state.activeProject.name} ke ID Card ke liye apni details aur photo is link par bhar dein:\n${url}`
@@ -2139,7 +2171,7 @@
     if (!state.exportTarget) return;
     const pid = state.exportTarget.project.id;
     const st = $("expStatusFilter").value;
-    window.location.href = `/api/projects/${encodeURIComponent(pid)}/export/corel-zip?status=${encodeURIComponent(st)}`;
+    window.location.href = apiUrl(`/api/projects/${encodeURIComponent(pid)}/export/corel-zip?status=${encodeURIComponent(st)}`);
   });
 
   // ================= TAB 2: QUICK CARD & URGENT REPRINT =================
@@ -2301,10 +2333,49 @@
   }
   $("btnGlobalSearch").addEventListener("click", runGlobalSearch);
 
-  // ================= TAB 3: TEMPLATE DESIGNER & GALLERY =================
+  // ================= TAB 3: CANVA-STYLE TEMPLATE STUDIO & GALLERY =================
   let tplGalleryCat = "all";
   let activeGalleryTplId = "";
   let pendingHomeTemplate = null;
+  let currentWorkspaceScrollId = 0;
+
+  function scrollIntoViewAsync(element, options) {
+    const result = element.scrollIntoView(options);
+    if (result instanceof Promise) return result;
+    return new Promise((resolve) => {
+      let tid;
+      const finish = () => {
+        clearTimeout(tid);
+        window.removeEventListener("scrollend", finish);
+        window.removeEventListener("scroll", onScroll);
+        resolve();
+      };
+      const onScroll = () => {
+        clearTimeout(tid);
+        tid = setTimeout(finish, 110);
+      };
+      window.addEventListener("scrollend", finish, { once: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
+      tid = setTimeout(finish, 110);
+    });
+  }
+
+  async function scrollToDesignerWorkspace(tplName) {
+    const anchor = $("designerWorkspaceAnchor");
+    const stage = $("designerPreviewStage");
+    if ($("selectedTplName") && tplName) {
+      $("selectedTplName").textContent = `Selected: ${tplName} — Drag or customize below`;
+    }
+    if (!anchor) return;
+    const scrollId = ++currentWorkspaceScrollId;
+    if (stage) stage.classList.remove("workspace-highlight");
+    await scrollIntoViewAsync(anchor, { behavior: "smooth", block: "start" });
+    if (scrollId !== currentWorkspaceScrollId) return;
+    anchor.focus({ preventScroll: true });
+    if (stage) {
+      stage.classList.add("workspace-highlight");
+    }
+  }
 
   function initDesignerTab() {
     if (!state.projects.length) return;
@@ -2445,7 +2516,8 @@
     loadDesignerFormFromState(p);
     renderTemplateGallery();
     renderDesignerPreview();
-    toast(`Applied "${ct.name}"! Click Save Template Changes to keep.`);
+    scrollToDesignerWorkspace(ct.name);
+    toast(`Opened "${ct.name}" in Studio!`);
   }
 
   function applyGalleryTemplate(tpl) {
@@ -2457,15 +2529,27 @@
     p.template_style = tpl.template_style;
     p.photo_shape = tpl.photo_shape;
     p.bg_pattern = tpl.bg_pattern;
+    p.font_family = tpl.font_family || "sans";
     p.accent_color = tpl.accent_color;
     p.secondary_color = tpl.secondary_color;
-    p.card_bg_color = tpl.template_style === "lanyard_dark" ? "#111827" : "#ffffff";
-    p.text_color = tpl.template_style === "lanyard_dark" ? "#f8fafc" : "#0f172a";
+    p.card_bg_color = tpl.card_bg_color || (tpl.template_style === "lanyard_dark" ? "#111827" : "#ffffff");
+    p.text_color = tpl.text_color || (tpl.template_style === "lanyard_dark" ? "#f8fafc" : "#0f172a");
+    // Update card_size preset cleanly inside custom_layout
+    const prevLay = p.custom_layout || {};
+    const nextSize = tpl.orientation === "landscape" ? "cr80_landscape" : "cr80_portrait";
+    p.custom_layout = {
+      ...prevLay,
+      card_size: nextSize,
+      card_w_mm: tpl.orientation === "landscape" ? 85.6 : 54,
+      card_h_mm: tpl.orientation === "landscape" ? 54 : 85.6,
+      custom_pos_active: false,
+    };
 
     loadDesignerFormFromState(p);
     renderTemplateGallery();
     renderDesignerPreview();
-    toast(`Applied "${tpl.name}"! Click Save Template Changes to keep.`);
+    scrollToDesignerWorkspace(tpl.name);
+    toast(`Opened "${tpl.name}" in Studio!`);
   }
 
   function syncDesignerAssetThumbs() {
@@ -2508,6 +2592,8 @@
     }
   }
 
+  let activeLayerId = null;
+
   function loadDesignerFormFromState(p) {
     $("desOrgName").value = p.org_name || "";
     $("desOrgSub").value = p.org_subtitle || "";
@@ -2534,13 +2620,35 @@
     const isPort = (p.orientation || "portrait") === "portrait";
     const lay = p.custom_layout || {};
     $("desUseCustomBg").checked = Boolean(p.use_custom_bg);
-    $("customPosBox").classList.toggle("hidden", !p.use_custom_bg);
-    $("layPhotoX").value = lay.photo_x ?? (isPort ? 50 : 18);
-    $("layPhotoY").value = lay.photo_y ?? (isPort ? 21 : 27);
-    $("layPhotoSize").value = lay.photo_size ?? (isPort ? 36 : 24);
-    $("layTextX").value = lay.text_x ?? (isPort ? 50 : 34);
-    $("layTextY").value = lay.text_y ?? (isPort ? 53 : 30);
+    $("btnSaveCustomTplLibrary").classList.toggle("hidden", !p.custom_front_bg);
+
+    const cardSize = lay.card_size || (isPort ? "cr80_portrait" : "cr80_landscape");
+    $("desCardSize").value = cardSize;
+    $("customCardSizeBox").classList.toggle("hidden", cardSize !== "custom");
+    $("desCardWmm").value = lay.card_w_mm || (isPort ? 54 : 85.6);
+    $("desCardHmm").value = lay.card_h_mm || (isPort ? 85.6 : 54);
+
+    const defLay = window.CardRenderer.getDefaultLayout(p);
+    $("layPhotoX").value = lay.photo_x ?? defLay.photo_x;
+    $("layPhotoY").value = lay.photo_y ?? defLay.photo_y;
+    $("layPhotoSize").value = lay.photo_size ?? defLay.photo_size;
+    $("layPhotoBorder").value = lay.photo_border ?? defLay.photo_border ?? 4;
+    $("layTextX").value = lay.text_x ?? defLay.text_x;
+    $("layTextY").value = lay.text_y ?? defLay.text_y;
+    $("desShowIdPill").checked = lay.show_id_pill !== false;
+    $("desShowFooter").checked = lay.show_footer !== false;
+
+    const curTAlign = lay.text_align || defLay.text_align;
+    $("textAlignGroup")?.querySelectorAll("button").forEach((b) => {
+      b.classList.toggle("btn-primary", b.dataset.talign === curTAlign);
+      b.classList.toggle("btn-secondary", b.dataset.talign !== curTAlign);
+    });
+
+    if ($("selectedTplName")) {
+      $("selectedTplName").textContent = `${p.org_name || p.name} (${cardSize === "custom" ? `${$("desCardWmm").value}×${$("desCardHmm").value}mm` : p.orientation})`;
+    }
     syncDesignerAssetThumbs();
+    renderCanvaLayersUi();
   }
 
   $("designerProjectSelect").addEventListener("change", (e) => loadDesignerProject(e.target.value));
@@ -2590,7 +2698,7 @@
     renderDesignerPreview();
   });
 
-  function syncDesignerInputs() {
+  function syncDesignerInputs(markPosActive = false) {
     const p = state.designerProject;
     if (!p) return;
     p.org_name = $("desOrgName").value;
@@ -2613,23 +2721,59 @@
     p.org_address = $("desAddress").value;
     p.back_terms = $("desTerms").value;
     p.use_custom_bg = $("desUseCustomBg").checked;
+    const prev = p.custom_layout || {};
+    const sizeKey = $("desCardSize").value || "cr80_portrait";
+    const preset = window.CardRenderer.CARD_SIZE_PRESETS[sizeKey];
+    const wMm = sizeKey === "custom" ? Number($("desCardWmm").value) || 54 : (preset ? preset.w_mm : 54);
+    const hMm = sizeKey === "custom" ? Number($("desCardHmm").value) || 85.6 : (preset ? preset.h_mm : 85.6);
+    if (sizeKey === "custom") {
+      p.orientation = hMm >= wMm ? "portrait" : "landscape";
+      $("desOrientation").value = p.orientation;
+    } else if (preset && preset.orientation) {
+      p.orientation = preset.orientation;
+      $("desOrientation").value = p.orientation;
+    }
+
     p.custom_layout = {
+      ...prev,
+      card_size: sizeKey,
+      card_w_mm: wMm,
+      card_h_mm: hMm,
+      custom_pos_active: markPosActive ? true : Boolean(prev.custom_pos_active),
       photo_x: Number($("layPhotoX").value),
       photo_y: Number($("layPhotoY").value),
       photo_size: Number($("layPhotoSize").value),
+      photo_border: Number($("layPhotoBorder").value),
       text_x: Number($("layTextX").value),
       text_y: Number($("layTextY").value),
+      show_id_pill: $("desShowIdPill").checked,
+      show_footer: $("desShowFooter").checked,
+      layers: Array.isArray(prev.layers) ? prev.layers : [],
     };
-    $("customPosBox").classList.toggle("hidden", !p.use_custom_bg);
   }
 
-  ["desOrgName", "desOrgSub", "desCategory", "desOrientation", "desStyle", "desPhotoShape", "desBgPattern", "desFontFamily", "desFontScale", "desBadgeText", "desLanyardHole", "desShowQr", "desAccent", "desSecondary", "desCardBg", "desTextColor", "desPhone", "desAddress", "desTerms", "desUseCustomBg", "layPhotoX", "layPhotoY", "layPhotoSize", "layTextX", "layTextY"].forEach((id) => {
-    $(id).addEventListener("input", () => {
-      syncDesignerInputs();
+  ["desOrgName", "desOrgSub", "desCategory", "desOrientation", "desStyle", "desPhotoShape", "desBgPattern", "desFontFamily", "desFontScale", "desBadgeText", "desLanyardHole", "desShowQr", "desAccent", "desSecondary", "desCardBg", "desTextColor", "desPhone", "desAddress", "desTerms", "desUseCustomBg", "desCardWmm", "desCardHmm", "layPhotoBorder", "desShowIdPill", "desShowFooter"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      syncDesignerInputs(false);
       renderDesignerPreview();
     });
-    $(id).addEventListener("change", () => {
-      syncDesignerInputs();
+    el.addEventListener("change", () => {
+      syncDesignerInputs(false);
+      renderDesignerPreview();
+    });
+  });
+
+  ["layPhotoX", "layPhotoY", "layPhotoSize", "layTextX", "layTextY"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      syncDesignerInputs(true);
+      renderDesignerPreview();
+    });
+    el.addEventListener("change", () => {
+      syncDesignerInputs(true);
       renderDesignerPreview();
     });
   });
@@ -2822,9 +2966,10 @@
         p.custom_front_bg = r.result;
         p.use_custom_bg = true;
         p.orientation = isLand ? "landscape" : "portrait";
+        const prevLayers = (p.custom_layout && p.custom_layout.layers) || [];
         p.custom_layout = isLand
-          ? { photo_x: 18, photo_y: 27, photo_size: 24, text_x: 34, text_y: 30 }
-          : { photo_x: 50, photo_y: 21, photo_size: 36, text_x: 50, text_y: 53 };
+          ? { photo_x: 18, photo_y: 27, photo_size: 24, text_x: 34, text_y: 30, custom_pos_active: true, layers: prevLayers }
+          : { photo_x: 50, photo_y: 21, photo_size: 36, text_x: 50, text_y: 53, custom_pos_active: true, layers: prevLayers };
         loadDesignerFormFromState(p);
         renderDesignerPreview();
         toast("Custom Front Template uploaded! Adjust sliders if needed.");
@@ -2910,9 +3055,10 @@
       window.CardRenderer.renderCardFace($("desFrontCanvas"), p, sampleCard, "front", 0.5),
       window.CardRenderer.renderCardFace($("desBackCanvas"), p, sampleCard, "back", 0.5),
     ]);
+    drawCanvaSelectionOverlay();
   }
 
-  $("btnSaveTemplate").addEventListener("click", async () => {
+  async function saveActiveTemplateDesign() {
     if (!state.designerProject) return;
     syncDesignerInputs();
     const res = await api(`/api/projects/${encodeURIComponent(state.designerProject.id)}`, {
@@ -2921,7 +3067,430 @@
     });
     state.designerProject = res.project;
     await loadProjects();
-    toast("Template saved!");
+    toast("Card Design Saved!");
+  }
+
+  $("btnSaveTemplate").addEventListener("click", saveActiveTemplateDesign);
+  $("btnSaveTemplateTop")?.addEventListener("click", saveActiveTemplateDesign);
+  $("btnJumpToTemplates")?.addEventListener("click", () => {
+    $("tplGallerySection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // ---- CANVA STUDIO DOCK, CARD SIZES, ALIGNMENT & LAYERS ----
+  function switchCanvaPane(paneName) {
+    $("canvaDockTabs")?.querySelectorAll(".canva-dock-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dpane === paneName);
+    });
+    ["style", "layout", "elements", "info"].forEach((k) => {
+      $(`pane-${k}`)?.classList.toggle("hidden", k !== paneName);
+    });
+  }
+
+  $("canvaDockTabs")?.querySelectorAll(".canva-dock-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchCanvaPane(btn.dataset.dpane));
+  });
+
+  $("desCardSize")?.addEventListener("change", () => {
+    const k = $("desCardSize").value;
+    $("customCardSizeBox").classList.toggle("hidden", k !== "custom");
+    const preset = window.CardRenderer.CARD_SIZE_PRESETS[k];
+    if (preset) {
+      $("desCardWmm").value = preset.w_mm;
+      $("desCardHmm").value = preset.h_mm;
+    }
+    syncDesignerInputs(false);
+    loadDesignerFormFromState(state.designerProject);
+    renderDesignerPreview();
+  });
+
+  document.querySelectorAll("[data-palign]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!state.designerProject) return;
+      $("layPhotoX").value = btn.dataset.palign;
+      syncDesignerInputs(true);
+      renderDesignerPreview();
+    });
+  });
+
+  document.querySelectorAll("[data-talign]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!state.designerProject) return;
+      const align = btn.dataset.talign;
+      const lay = state.designerProject.custom_layout || {};
+      lay.text_align = align;
+      lay.custom_pos_active = true;
+      const isPort = (state.designerProject.orientation || "portrait") === "portrait";
+      const defX = align === "left" ? (isPort ? 10 : 32) : align === "right" ? 90 : (isPort ? 50 : 62);
+      lay.text_x = defX;
+      $("layTextX").value = defX;
+      state.designerProject.custom_layout = lay;
+      loadDesignerFormFromState(state.designerProject);
+      renderDesignerPreview();
+    });
+  });
+
+  $("btnResetFreeformLayout")?.addEventListener("click", () => {
+    if (!state.designerProject) return;
+    const lay = state.designerProject.custom_layout || {};
+    lay.custom_pos_active = false;
+    delete lay.photo_x;
+    delete lay.photo_y;
+    delete lay.photo_size;
+    delete lay.text_x;
+    delete lay.text_y;
+    delete lay.text_align;
+    state.designerProject.custom_layout = lay;
+    loadDesignerFormFromState(state.designerProject);
+    renderDesignerPreview();
+    toast("Reset to clean template layout!");
+  });
+
+  function ensureLayersArray() {
+    if (!state.designerProject) return [];
+    state.designerProject.custom_layout = state.designerProject.custom_layout || {};
+    if (!Array.isArray(state.designerProject.custom_layout.layers)) {
+      state.designerProject.custom_layout.layers = [];
+    }
+    return state.designerProject.custom_layout.layers;
+  }
+
+  function addCanvaLayer(layer) {
+    const layers = ensureLayersArray();
+    const id = "lyr_" + Math.random().toString(36).slice(2, 8);
+    const full = { id, x: 50, y: 50, w: 26, h: 16, rotation: 0, opacity: 0.92, side: "front", behind: false, ...layer };
+    layers.push(full);
+    activeLayerId = id;
+    renderCanvaLayersUi();
+    renderDesignerPreview();
+    return full;
+  }
+
+  function renderCanvaLayersUi() {
+    const p = state.designerProject;
+    const listEl = $("canvaLayersList");
+    const inspEl = $("canvaLayerInspector");
+    if (!p || !listEl || !inspEl) return;
+    const layers = (p.custom_layout && p.custom_layout.layers) || [];
+    if (!layers.length) {
+      listEl.innerHTML = `<small style="color:var(--muted);">No extra shapes, stickers or text added yet. Tap any shape or upload image above!</small>`;
+      inspEl.classList.add("hidden");
+      activeLayerId = null;
+      return;
+    }
+    listEl.innerHTML = layers
+      .map((l, idx) => {
+        const icon = l.type === "image" ? "🖼️" : l.type === "text" ? "🔤" : "🔷";
+        const label = l.type === "text" ? (l.text || "Text").slice(0, 14) : l.type === "image" ? `Image ${idx + 1}` : (l.shape || "Shape");
+        return `<button type="button" class="canva-layer-pill ${activeLayerId === l.id ? "active" : ""}" data-sel-layer="${esc(l.id)}">${icon} ${esc(label)}</button>`;
+      })
+      .join("");
+    listEl.querySelectorAll("[data-sel-layer]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeLayerId = btn.dataset.selLayer;
+        renderCanvaLayersUi();
+        drawCanvaSelectionOverlay();
+      });
+    });
+
+    const active = layers.find((l) => l.id === activeLayerId) || null;
+    inspEl.classList.toggle("hidden", !active);
+    if (active) {
+      $("canvaInspectorTitle").textContent = active.type === "text" ? "Editing Text Layer" : active.type === "image" ? "Editing Image / Sticker" : `Editing Shape (${active.shape})`;
+      $("layerTextEditRow").classList.toggle("hidden", active.type !== "text");
+      if (active.type === "text") $("layerTextVal").value = active.text || "";
+      $("layerXRange").value = active.x ?? 50;
+      $("layerYRange").value = active.y ?? 50;
+      $("layerWRange").value = active.w ?? 26;
+      $("layerHRange").value = active.h ?? 16;
+      $("layerRotRange").value = active.rotation ?? 0;
+      $("layerAlphaRange").value = Math.round((active.opacity ?? 0.92) * 100);
+      $("layerColorPicker").value = active.color || (p.accent_color || "#1d4ed8");
+      $("layerBehindChk").checked = Boolean(active.behind);
+      $("layerSideSelect").value = active.side || "front";
+    }
+  }
+
+  function getActiveLayer() {
+    const p = state.designerProject;
+    if (!p || !activeLayerId) return null;
+    const layers = (p.custom_layout && p.custom_layout.layers) || [];
+    return layers.find((l) => l.id === activeLayerId) || null;
+  }
+
+  $("canvaShapePalette")?.querySelectorAll("[data-addshape]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const shape = btn.dataset.addshape;
+      const accent = state.designerProject?.accent_color || "#1d4ed8";
+      const isSq = ["circle", "ring", "star", "triangle", "diamond"].includes(shape);
+      addCanvaLayer({
+        type: "shape",
+        shape,
+        x: 50,
+        y: shape === "wave" || shape === "line" ? 78 : 30,
+        w: shape === "line" || shape === "wave" || shape === "ribbon" ? 68 : isSq ? 22 : 34,
+        h: shape === "line" ? 5 : isSq ? 22 : 12,
+        color: accent,
+        opacity: shape === "wave" ? 0.35 : 0.9,
+      });
+      toast(`Added ${shape} shape — drag on card to position!`);
+    });
+  });
+
+  $("canvaAddImageInput")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file || !state.designerProject) return;
+    const r = new FileReader();
+    r.onload = () => {
+      addCanvaLayer({ type: "image", src: r.result, x: 50, y: 28, w: 28, h: 20, opacity: 1, radius: 10 });
+      toast("Sticker/image added — drag on card to place & resize!");
+    };
+    r.readAsDataURL(file);
+    e.target.value = "";
+  });
+
+  function insertClipboardImageBlob(blob) {
+    if (!blob || !state.designerProject) return;
+    const r = new FileReader();
+    r.onload = () => {
+      addCanvaLayer({ type: "image", src: r.result, x: 50, y: 32, w: 30, h: 22, opacity: 1, radius: 10 });
+      toast("Pasted image onto card!");
+    };
+    r.readAsDataURL(blob);
+  }
+
+  $("btnCanvaPasteImg")?.addEventListener("click", async () => {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find((t) => t.startsWith("image/"));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            insertClipboardImageBlob(blob);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    const hint = $("canvaPasteDropHint");
+    if (hint) {
+      hint.classList.remove("hidden");
+      $("canvaPasteBox")?.focus();
+      toast("Long-press or Ctrl+V inside the dashed box to paste!");
+    }
+  });
+
+  document.addEventListener("paste", (e) => {
+    if (!$("tab-designer")?.classList.contains("active")) return;
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        e.preventDefault();
+        insertClipboardImageBlob(item.getAsFile());
+        $("canvaPasteDropHint")?.classList.add("hidden");
+        break;
+      }
+    }
+  });
+
+  $("btnCanvaAddText")?.addEventListener("click", () => {
+    const txt = prompt("Enter custom badge / label text:", "2026–2027") || "";
+    if (!txt.trim()) return;
+    addCanvaLayer({
+      type: "text",
+      text: txt.trim(),
+      x: 50,
+      y: 80,
+      w: 44,
+      h: 10,
+      fontSize: 28,
+      color: state.designerProject?.accent_color || "#1d4ed8",
+      opacity: 1,
+    });
+    toast("Text added — drag anywhere on card!");
+  });
+
+  [
+    ["layerTextVal", (l, v) => { l.text = v; }],
+    ["layerXRange", (l, v) => { l.x = Number(v); }],
+    ["layerYRange", (l, v) => { l.y = Number(v); }],
+    ["layerWRange", (l, v) => { l.w = Number(v); l.fontSize = Math.max(14, Math.round(Number(v) * 1.1)); }],
+    ["layerHRange", (l, v) => { l.h = Number(v); }],
+    ["layerRotRange", (l, v) => { l.rotation = Number(v); }],
+    ["layerAlphaRange", (l, v) => { l.opacity = Number(v) / 100; }],
+    ["layerColorPicker", (l, v) => { l.color = v; }],
+  ].forEach(([id, apply]) => {
+    $(id)?.addEventListener("input", () => {
+      const l = getActiveLayer();
+      if (!l) return;
+      apply(l, $(id).value);
+      renderDesignerPreview();
+    });
+  });
+
+  $("layerBehindChk")?.addEventListener("change", () => {
+    const l = getActiveLayer();
+    if (!l) return;
+    l.behind = $("layerBehindChk").checked;
+    renderDesignerPreview();
+  });
+
+  $("layerSideSelect")?.addEventListener("change", () => {
+    const l = getActiveLayer();
+    if (!l) return;
+    l.side = $("layerSideSelect").value;
+    renderDesignerPreview();
+  });
+
+  $("btnLayerDup")?.addEventListener("click", () => {
+    const l = getActiveLayer();
+    if (!l) return;
+    const copy = JSON.parse(JSON.stringify(l));
+    copy.x = Math.min(92, (copy.x || 50) + 6);
+    copy.y = Math.min(92, (copy.y || 50) + 6);
+    delete copy.id;
+    addCanvaLayer(copy);
+  });
+
+  $("btnLayerFront")?.addEventListener("click", () => {
+    const layers = ensureLayersArray();
+    const idx = layers.findIndex((l) => l.id === activeLayerId);
+    if (idx >= 0 && idx < layers.length - 1) {
+      const [item] = layers.splice(idx, 1);
+      layers.push(item);
+      renderCanvaLayersUi();
+      renderDesignerPreview();
+    }
+  });
+
+  $("btnLayerDelete")?.addEventListener("click", () => {
+    const layers = ensureLayersArray();
+    const idx = layers.findIndex((l) => l.id === activeLayerId);
+    if (idx >= 0) {
+      layers.splice(idx, 1);
+      activeLayerId = null;
+      renderCanvaLayersUi();
+      renderDesignerPreview();
+    }
+  });
+
+  // ---- DIRECT INTERACTIVE CANVAS DRAGGING (PHOTO, NAME/TEXT, OR CANVA LAYER) ----
+  let canvaDrag = null; // { target: 'photo' | 'text' | 'layer', layerId?: string, startX, startY, origX, origY }
+
+  function drawCanvaSelectionOverlay() {
+    const front = $("desFrontCanvas");
+    const ov = $("desCanvasOverlay");
+    const p = state.designerProject;
+    if (!front || !ov || !p || !front.width) return;
+    if (ov.width !== front.width) ov.width = front.width;
+    if (ov.height !== front.height) ov.height = front.height;
+    const octx = ov.getContext("2d");
+    octx.clearRect(0, 0, ov.width, ov.height);
+
+    const active = getActiveLayer();
+    if (!active || (active.side || "front") !== "front") return;
+    const x = (Number(active.x ?? 50) / 100) * ov.width;
+    const y = (Number(active.y ?? 50) / 100) * ov.height;
+    const w = (Number(active.w ?? 25) / 100) * ov.width;
+    const h = (Number(active.h ?? 16) / 100) * ov.height;
+    octx.save();
+    octx.strokeStyle = "#2563eb";
+    octx.lineWidth = 2;
+    octx.setLineDash([5, 4]);
+    octx.strokeRect(x - w / 2, y - h / 2, w, h);
+    octx.setLineDash([]);
+    octx.fillStyle = "#2563eb";
+    [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x - w / 2, y + h / 2], [x + w / 2, y + h / 2]].forEach(([cx, cy]) => {
+      octx.beginPath();
+      octx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      octx.fill();
+    });
+    octx.restore();
+  }
+
+  $("desStageShell")?.addEventListener("pointerdown", (e) => {
+    if (brushActive || !state.designerProject) return;
+    const cvs = $("desFrontCanvas");
+    const rect = cvs.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    const p = state.designerProject;
+    const lay = p.custom_layout || {};
+    const layers = Array.isArray(lay.layers) ? lay.layers : [];
+
+    // 1. Check Canva layers from top to bottom
+    for (let i = layers.length - 1; i >= 0; i--) {
+      const l = layers[i];
+      if ((l.side || "front") !== "front") continue;
+      const hw = Math.max(8, (l.w || 22) / 2);
+      const hh = Math.max(7, (l.h || 14) / 2);
+      if (Math.abs(xPct - (l.x ?? 50)) <= hw && Math.abs(yPct - (l.y ?? 50)) <= hh) {
+        activeLayerId = l.id;
+        canvaDrag = { target: "layer", layerId: l.id, startX: xPct, startY: yPct, origX: l.x ?? 50, origY: l.y ?? 50 };
+        switchCanvaPane("elements");
+        renderCanvaLayersUi();
+        drawCanvaSelectionOverlay();
+        $("desStageShell").setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+
+    // 2. Check Photo frame hit box
+    const defLay = window.CardRenderer.getDefaultLayout(p);
+    const px = lay.custom_pos_active || p.use_custom_bg ? Number(lay.photo_x ?? defLay.photo_x) : defLay.photo_x;
+    const py = lay.custom_pos_active || p.use_custom_bg ? Number(lay.photo_y ?? defLay.photo_y) : defLay.photo_y;
+    const pSize = Number(lay.photo_size ?? defLay.photo_size);
+    if (Math.abs(xPct - px) <= Math.max(16, pSize * 0.65) && yPct >= py - 6 && yPct <= py + pSize * 0.95) {
+      activeLayerId = null;
+      canvaDrag = { target: "photo", startX: xPct, startY: yPct, origX: px, origY: py };
+      switchCanvaPane("layout");
+      $("desStageShell").setPointerCapture(e.pointerId);
+      return;
+    }
+
+    // 3. Otherwise drag Name & Details Text block
+    const tx = lay.custom_pos_active || p.use_custom_bg ? Number(lay.text_x ?? defLay.text_x) : defLay.text_x;
+    const ty = lay.custom_pos_active || p.use_custom_bg ? Number(lay.text_y ?? defLay.text_y) : defLay.text_y;
+    if (yPct >= Math.max(18, ty - 12)) {
+      activeLayerId = null;
+      canvaDrag = { target: "text", startX: xPct, startY: yPct, origX: tx, origY: ty };
+      switchCanvaPane("layout");
+      $("desStageShell").setPointerCapture(e.pointerId);
+    }
+  });
+
+  $("desStageShell")?.addEventListener("pointermove", (e) => {
+    if (!canvaDrag || !state.designerProject) return;
+    const cvs = $("desFrontCanvas");
+    const rect = cvs.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    const dx = xPct - canvaDrag.startX;
+    const dy = yPct - canvaDrag.startY;
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(n)));
+
+    if (canvaDrag.target === "layer") {
+      const l = getActiveLayer();
+      if (!l) return;
+      l.x = clamp(canvaDrag.origX + dx, 4, 96);
+      l.y = clamp(canvaDrag.origY + dy, 4, 96);
+      $("layerXRange").value = l.x;
+      $("layerYRange").value = l.y;
+    } else if (canvaDrag.target === "photo") {
+      $("layPhotoX").value = clamp(canvaDrag.origX + dx, 10, 90);
+      $("layPhotoY").value = clamp(canvaDrag.origY + dy, 5, 72);
+      syncDesignerInputs(true);
+    } else if (canvaDrag.target === "text") {
+      $("layTextX").value = clamp(canvaDrag.origX + dx, 6, 94);
+      $("layTextY").value = clamp(canvaDrag.origY + dy, 14, 86);
+      syncDesignerInputs(true);
+    }
+    renderDesignerPreview();
+  });
+
+  $("desStageShell")?.addEventListener("pointerup", () => {
+    canvaDrag = null;
   });
 
   // ================= TAB 4: PRINT HUB =================
@@ -3274,7 +3843,7 @@
   });
 
   $("btnSettingsBackup").addEventListener("click", () => {
-    window.location.href = "/api/account/backup";
+    window.location.href = apiUrl("/api/account/backup");
     toast("Downloading ZeroInk_Studio_Backup.json...");
   });
 

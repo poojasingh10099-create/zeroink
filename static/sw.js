@@ -1,4 +1,4 @@
-const CACHE_NAME = "zeroink-v24";
+const CACHE_NAME = "zeroink-v27";
 const ASSETS = [
   "/",
   "/static/css/app.css",

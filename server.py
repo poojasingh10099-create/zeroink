@@ -26,9 +26,20 @@ class StudioHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         sys.stderr.write("[%s] %s\n" % (self.log_date_time_string(), format % args))
 
+    def _send_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
     def _send_json(self, data, status: int = 200) -> None:
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
+        self._send_cors_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
@@ -37,6 +48,7 @@ class StudioHandler(BaseHTTPRequestHandler):
 
     def _send_bytes(self, raw: bytes, content_type: str, status: int = 200, filename: str = None, cache: str = "no-cache") -> None:
         self.send_response(status)
+        self._send_cors_headers()
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", cache)
@@ -94,6 +106,24 @@ class StudioHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/form/"):
             self._serve_static("public-form.html")
+            return
+        if path in ("/privacy", "/privacy-policy"):
+            self._serve_static("privacy.html")
+            return
+        if path == "/.well-known/assetlinks.json":
+            pkg = os.environ.get("ANDROID_PACKAGE_NAME", "com.zeroink.studio").strip()
+            fp = os.environ.get("ANDROID_SHA256_FINGERPRINT", "").strip()
+            links = []
+            if fp:
+                links.append({
+                    "relation": ["delegate_permission/common.handle_all_urls"],
+                    "target": {
+                        "namespace": "android_app",
+                        "package_name": pkg,
+                        "sha256_cert_fingerprints": [x.strip() for x in fp.split(",") if x.strip()],
+                    },
+                })
+            self._send_json(links)
             return
 
         if path == "/api/health":

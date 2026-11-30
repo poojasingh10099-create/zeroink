@@ -1,7 +1,15 @@
-/* 300 DPI CR80 Card Canvas Renderer (Front & Back, Portrait & Landscape) */
+/* 300 DPI Card Canvas Renderer with Canva-Style Custom Size, Freeform Layout & Vector/Image Layers */
 (function (global) {
   const DPI_300_LANDSCAPE = { w: 1011, h: 638 }; // 85.60 x 53.98 mm
   const DPI_300_PORTRAIT = { w: 638, h: 1011 };  // 53.98 x 85.60 mm
+
+  const CARD_SIZE_PRESETS = {
+    cr80_portrait: { label: "Standard ID Portrait (54 × 86 mm)", orientation: "portrait", w_mm: 54, h_mm: 85.6 },
+    cr80_landscape: { label: "Standard ID Landscape (86 × 54 mm)", orientation: "landscape", w_mm: 85.6, h_mm: 54 },
+    square_badge: { label: "Square Badge (70 × 70 mm)", orientation: "portrait", w_mm: 70, h_mm: 70 },
+    event_vip: { label: "Large Event / VIP Pass (76 × 108 mm)", orientation: "portrait", w_mm: 76, h_mm: 108 },
+    custom: { label: "Custom Card Size (mm)", orientation: null, w_mm: 54, h_mm: 85.6 },
+  };
 
   const imageCache = new Map();
 
@@ -18,6 +26,35 @@
     return p;
   }
 
+  function mmToPx300(mm) {
+    return Math.max(360, Math.min(1800, Math.round((Number(mm) || 54) * (300 / 25.4))));
+  }
+
+  function getCardDims(project) {
+    const lay = (project && project.custom_layout) || {};
+    const isPortrait = ((project && project.orientation) || "portrait") === "portrait";
+    if (lay.card_w_mm && lay.card_h_mm && (lay.card_size && lay.card_size !== "cr80_portrait" && lay.card_size !== "cr80_landscape")) {
+      const w = mmToPx300(lay.card_w_mm);
+      const h = mmToPx300(lay.card_h_mm);
+      return { w, h, isPortrait: h >= w };
+    }
+    return isPortrait
+      ? { w: DPI_300_PORTRAIT.w, h: DPI_300_PORTRAIT.h, isPortrait: true }
+      : { w: DPI_300_LANDSCAPE.w, h: DPI_300_LANDSCAPE.h, isPortrait: false };
+  }
+
+  function getDefaultLayout(project) {
+    const isPortrait = ((project && project.orientation) || "portrait") === "portrait";
+    if (project && project.use_custom_bg) {
+      return isPortrait
+        ? { photo_x: 50, photo_y: 21, photo_size: 36, text_x: 50, text_y: 53, text_align: "center", photo_border: 4 }
+        : { photo_x: 18, photo_y: 27, photo_size: 24, text_x: 34, text_y: 30, text_align: "left", photo_border: 4 };
+    }
+    return isPortrait
+      ? { photo_x: 50, photo_y: 21, photo_size: 36, text_x: 50, text_y: 52, text_align: "center", photo_border: 4 }
+      : { photo_x: 16, photo_y: 26, photo_size: 24, text_x: 31, text_y: 29, text_align: "left", photo_border: 4 };
+  }
+
   function roundRectPath(ctx, x, y, w, h, r) {
     const rr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -29,9 +66,37 @@
     ctx.closePath();
   }
 
-  function drawCoverImage(ctx, img, x, y, w, h, radius = 0) {
+  function polygonPath(ctx, cx, cy, sides, r, rotOffset = -Math.PI / 2) {
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = rotOffset + (i * Math.PI * 2) / sides;
+      const px = cx + r * Math.cos(a);
+      const py = cy + r * Math.sin(a);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function starPath(ctx, cx, cy, spikes, outerR, innerR) {
+    let rot = -Math.PI / 2;
+    const step = Math.PI / spikes;
+    ctx.beginPath();
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
+  function drawCoverImage(ctx, img, x, y, w, h, radius = 0, clipFn = null) {
     ctx.save();
-    if (radius > 0) {
+    if (clipFn) {
+      clipFn();
+      ctx.clip();
+    } else if (radius > 0) {
       roundRectPath(ctx, x, y, w, h, radius);
       ctx.clip();
     } else {
@@ -79,7 +144,7 @@
     const str = String(text || "");
     while (size > 12) {
       ctx.font = `${weight} ${size}px ${family}`;
-      if (ctx.measureText(str).width <= maxWidth) break;
+      if (ctx.measureText(str).width <= Math.max(40, maxWidth)) break;
       size -= 2;
     }
     return size;
@@ -126,31 +191,148 @@
   };
 
   function resolveFont(project) {
-    return FONT_MAP[project.font_family || "sans"] || FONT_MAP.sans;
+    return FONT_MAP[(project && project.font_family) || "sans"] || FONT_MAP.sans;
+  }
+
+  function drawLayerItem(ctx, W, H, layer, loadedImages, defaultFont, accent) {
+    if (!layer || layer.hidden) return;
+    ctx.save();
+    ctx.globalAlpha = layer.opacity != null ? Math.max(0.05, Math.min(1, Number(layer.opacity))) : 1;
+
+    const x = (Number(layer.x ?? 50) / 100) * W;
+    const y = (Number(layer.y ?? 50) / 100) * H;
+    const w = (Number(layer.w ?? 20) / 100) * W;
+    const h = (Number(layer.h ?? 15) / 100) * H;
+    const rot = (Number(layer.rotation || 0) * Math.PI) / 180;
+
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
+
+    const fill = layer.color || accent;
+    const stroke = layer.strokeColor || "";
+    const strokeW = Number(layer.strokeWidth || 0);
+
+    if (layer.type === "shape") {
+      const shape = layer.shape || "rect";
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke || fill;
+      ctx.lineWidth = Math.max(2, strokeW || 4);
+
+      if (shape === "circle") {
+        const r = Math.min(w, h) / 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      } else if (shape === "ring") {
+        const r = Math.min(w, h) / 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(6, strokeW || Math.round(r * 0.22));
+        ctx.strokeStyle = fill;
+        ctx.stroke();
+      } else if (shape === "pill") {
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, Math.min(w, h) / 2);
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      } else if (shape === "triangle") {
+        polygonPath(ctx, 0, 0, 3, Math.min(w, h) / 2, -Math.PI / 2);
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      } else if (shape === "diamond") {
+        ctx.beginPath();
+        ctx.moveTo(0, -h / 2);
+        ctx.lineTo(w / 2, 0);
+        ctx.lineTo(0, h / 2);
+        ctx.lineTo(-w / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      } else if (shape === "star") {
+        const r = Math.min(w, h) / 2;
+        starPath(ctx, 0, 0, 5, r, r * 0.45);
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      } else if (shape === "ribbon") {
+        ctx.beginPath();
+        ctx.moveTo(-w / 2, -h / 2);
+        ctx.lineTo(w / 2, -h / 2);
+        ctx.lineTo(w / 2 - Math.min(26, h * 0.45), 0);
+        ctx.lineTo(w / 2, h / 2);
+        ctx.lineTo(-w / 2, h / 2);
+        ctx.lineTo(-w / 2 + Math.min(26, h * 0.45), 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (shape === "wave") {
+        ctx.beginPath();
+        ctx.moveTo(-w / 2, -h / 2);
+        ctx.lineTo(w / 2, -h / 2);
+        ctx.lineTo(w / 2, h * 0.25);
+        ctx.quadraticCurveTo(w * 0.2, h * 0.65, 0, h * 0.2);
+        ctx.quadraticCurveTo(-w * 0.25, -h * 0.25, -w / 2, h * 0.25);
+        ctx.closePath();
+        ctx.fill();
+      } else if (shape === "line") {
+        roundRectPath(ctx, -w / 2, -Math.max(4, h * 0.18) / 2, w, Math.max(4, h * 0.18), 4);
+        ctx.fill();
+      } else {
+        roundRectPath(ctx, -w / 2, -h / 2, w, h, Number(layer.radius ?? 14));
+        ctx.fill();
+        if (strokeW > 0) ctx.stroke();
+      }
+    } else if (layer.type === "image") {
+      const img = loadedImages.get(layer.src);
+      if (img) {
+        const rad = Number(layer.radius ?? 12);
+        if (rad > 0) {
+          roundRectPath(ctx, -w / 2, -h / 2, w, h, rad);
+          ctx.clip();
+        }
+        drawContainImage(ctx, img, -w / 2, -h / 2, w, h);
+      }
+    } else if (layer.type === "text") {
+      const ff = FONT_MAP[layer.fontFamily || ""] || defaultFont;
+      const fSize = Math.max(14, Math.min(120, Math.round(Number(layer.fontSize || 28))));
+      ctx.font = `${layer.fontWeight || "800"} ${fSize}px ${ff}`;
+      ctx.fillStyle = layer.color || "#0f172a";
+      ctx.textAlign = layer.align || "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(layer.text || "Custom Badge"), 0, 0);
+    }
+
+    ctx.restore();
   }
 
   async function renderCardFace(canvas, project, card, side = "front", scale = 1) {
     const seq = (canvas._renderSeq = (canvas._renderSeq || 0) + 1);
-    const isPortrait = (project.orientation || "portrait") === "portrait";
-    const base = isPortrait ? DPI_300_PORTRAIT : DPI_300_LANDSCAPE;
+    const dims = getCardDims(project);
+    const isPortrait = dims.isPortrait;
 
-    const W = base.w;
-    const H = base.h;
+    const W = dims.w;
+    const H = dims.h;
     const accent = project.accent_color || "#1d4ed8";
     const secondary = project.secondary_color || "#0f172a";
     const style = project.template_style || "modern_header";
     const fontFamily = resolveFont(project);
     const fontScale = Number(project.font_scale || 1.0) || 1.0;
 
-    const [logoImg, photoImg, signImg, customFrontImg, customBackImg] = await Promise.all([
+    const lay = project.custom_layout || {};
+    const layers = Array.isArray(lay.layers) ? lay.layers : [];
+    const layerSrcs = [...new Set(layers.filter((l) => l && l.type === "image" && l.src).map((l) => l.src))];
+
+    const [logoImg, photoImg, signImg, customFrontImg, customBackImg, ...layerImgs] = await Promise.all([
       loadImage(project.logo_data),
       loadImage(card.photo_data),
       loadImage(project.sign_data),
       project.use_custom_bg ? loadImage(project.custom_front_bg) : Promise.resolve(null),
       project.use_custom_bg ? loadImage(project.custom_back_bg) : Promise.resolve(null),
+      ...layerSrcs.map((s) => loadImage(s)),
     ]);
 
     if (canvas._renderSeq !== seq) return;
+
+    const loadedImages = new Map();
+    layerSrcs.forEach((s, idx) => loadedImages.set(s, layerImgs[idx]));
 
     const targetW = Math.round(W * scale);
     const targetH = Math.round(H * scale);
@@ -161,7 +343,6 @@
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
-    // Clean base
     const isDarkCard = style === "lanyard_dark";
     const cardBg = isDarkCard ? "#111827" : (project.card_bg_color || "#ffffff");
     const textColor = isDarkCard ? "#f8fafc" : (project.text_color || "#0f172a");
@@ -170,6 +351,9 @@
     drawBgPattern(ctx, W, H, project.bg_pattern || "none", accent, isDarkCard);
 
     if (side === "front") {
+      // Background decorative layers (below foreground details if marked behind: true)
+      layers.filter((l) => (l.side || "front") === "front" && l.behind).forEach((l) => drawLayerItem(ctx, W, H, l, loadedImages, fontFamily, accent));
+
       if (project.use_custom_bg && customFrontImg) {
         drawCustomBgFront(ctx, W, H, isPortrait, project, card, { accent, secondary, photoImg, signImg, customFrontImg, fontFamily, fontScale, textColor });
       } else if (isPortrait) {
@@ -177,6 +361,10 @@
       } else {
         drawLandscapeFront(ctx, W, H, project, card, { accent, secondary, style, logoImg, photoImg, signImg, isDarkCard, fontFamily, fontScale, textColor });
       }
+
+      // Foreground Canva layers (shapes, stickers, imported images, extra text)
+      layers.filter((l) => (l.side || "front") === "front" && !l.behind).forEach((l) => drawLayerItem(ctx, W, H, l, loadedImages, fontFamily, accent));
+
       if (project.show_lanyard_hole) {
         ctx.save();
         roundRectPath(ctx, W / 2 - 42, 12, 84, 14, 7);
@@ -193,66 +381,86 @@
       } else {
         drawCardBack(ctx, W, H, isPortrait, project, card, { accent, secondary, style, logoImg, signImg });
       }
+      layers.filter((l) => l.side === "back").forEach((l) => drawLayerItem(ctx, W, H, l, loadedImages, fontFamily, accent));
     }
 
     ctx.restore();
   }
 
+  function drawFieldsBlock(ctx, startX, startY, maxW, align, W, H, project, card, opts) {
+    const { accent, isDarkCard, fontFamily, fontScale, textColor } = opts;
+    const lay = project.custom_layout || {};
+    const showIdPill = lay.show_id_pill !== false;
+
+    const fullName = (card.full_name || "FULL NAME").toUpperCase();
+    const nameSize = fitText(ctx, fullName, maxW, Math.round(35 * fontScale), "800", fontFamily);
+    ctx.font = `800 ${nameSize}px ${fontFamily}`;
+    ctx.fillStyle = textColor;
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.fillText(fullName, startX, startY);
+
+    let y = startY + Math.round(36 * fontScale);
+
+    if (card.card_code && showIdPill) {
+      const pillW = Math.min(270, maxW);
+      const pillX = align === "center" ? startX - pillW / 2 : align === "right" ? startX - pillW : startX;
+      ctx.save();
+      roundRectPath(ctx, pillX, y - 6, pillW, 38, 10);
+      ctx.fillStyle = hexToRgba(accent, isDarkCard ? 0.22 : 0.11);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      ctx.font = `700 ${Math.round(21 * fontScale)}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.fillText(`ID: ${card.card_code}`, pillX + pillW / 2, y + 13);
+      ctx.restore();
+      y += 46;
+    }
+
+    const fields = project.fields || [];
+    const values = card.fields || {};
+    const maxY = H - (lay.show_footer === false ? 30 : 108);
+    const rowStep = Math.min(44, Math.max(26, Math.floor((maxY - y) / Math.max(fields.length, 1))));
+
+    ctx.textAlign = align;
+    for (const f of fields) {
+      const val = values[f.key];
+      if (!val) continue;
+      if (y + rowStep > maxY + 14) break;
+      const line = `${f.label}: ${val}`;
+      const sz = fitText(ctx, line, maxW, Math.round(20 * fontScale), "600", fontFamily);
+      ctx.font = `700 ${sz}px ${fontFamily}`;
+      ctx.fillStyle = textColor;
+      ctx.fillText(line, startX, y);
+      y += rowStep;
+    }
+  }
+
   function drawCustomBgFront(ctx, W, H, isPortrait, project, card, opts) {
-    const { accent, photoImg, signImg, customFrontImg, fontFamily, fontScale, textColor } = opts;
+    const { accent, signImg, customFrontImg, fontFamily, fontScale, textColor, photoImg } = opts;
     ctx.drawImage(customFrontImg, 0, 0, W, H);
 
     const lay = project.custom_layout || {};
     const shape = project.photo_shape || "rounded";
+    const borderW = Number(lay.photo_border ?? 4);
     const pxPct = Number(lay.photo_x ?? (isPortrait ? 50 : 18));
     const pyPct = Number(lay.photo_y ?? (isPortrait ? 21 : 27));
     const sizePct = Number(lay.photo_size ?? (isPortrait ? 36 : 24));
     const txPct = Number(lay.text_x ?? (isPortrait ? 50 : 34));
     const tyPct = Number(lay.text_y ?? (isPortrait ? 53 : 30));
+    const align = lay.text_align || (isPortrait && txPct >= 38 && txPct <= 62 ? "center" : "left");
 
     const photoW = Math.round((W * sizePct) / 100);
-    const photoH = shape === "circle" ? photoW : Math.round(photoW * 1.22);
+    const photoH = shape === "circle" || shape === "hexagon" ? photoW : Math.round(photoW * 1.22);
     const photoX = Math.round((W * pxPct) / 100 - photoW / 2);
     const photoY = Math.round((H * pyPct) / 100);
 
-    drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent);
+    drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
 
-    // Text overlay
-    const alignCenter = isPortrait ? txPct >= 38 && txPct <= 62 : false;
     const textX = Math.round((W * txPct) / 100);
-    let y = Math.round((H * tyPct) / 100);
-    const maxW = alignCenter ? W - 64 : W - textX - 28;
-
-    const fullName = (card.full_name || "FULL NAME").toUpperCase();
-    const nameSize = fitText(ctx, fullName, maxW, Math.round(34 * fontScale), "800", fontFamily);
-    ctx.font = `800 ${nameSize}px ${fontFamily}`;
-    ctx.fillStyle = textColor;
-    ctx.textAlign = alignCenter ? "center" : "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(fullName, textX, y);
-    y += Math.round(36 * fontScale);
-
-    if (card.card_code) {
-      ctx.font = `700 ${Math.round(22 * fontScale)}px ${fontFamily}`;
-      ctx.fillStyle = accent;
-      ctx.fillText(`ID: ${card.card_code}`, textX, y);
-      y += Math.round(34 * fontScale);
-    }
-
-    const fields = project.fields || [];
-    const values = card.fields || {};
-    const step = Math.round(36 * fontScale);
-    for (const f of fields) {
-      const val = values[f.key];
-      if (!val) continue;
-      if (y > H - 40) break;
-      const line = `${f.label}: ${val}`;
-      const fSize = fitText(ctx, line, maxW, Math.round(20 * fontScale), "600", fontFamily);
-      ctx.font = `600 ${fSize}px ${fontFamily}`;
-      ctx.fillStyle = textColor;
-      ctx.fillText(line, textX, y);
-      y += step;
-    }
+    const textY = Math.round((H * tyPct) / 100);
+    const maxW = align === "center" ? Math.max(180, W - 64) : align === "right" ? Math.max(160, textX - 24) : Math.max(160, W - textX - 28);
+    drawFieldsBlock(ctx, textX, textY, maxW, align, W, H, project, card, { accent, isDarkCard: false, fontFamily, fontScale, textColor });
 
     if (signImg) {
       drawContainImage(ctx, signImg, W - 180, H - 110, 140, 44);
@@ -323,32 +531,48 @@
     ctx.restore();
   }
 
-  function drawPhotoWithFrame(ctx, photoImg, x, y, w, h, shape, accent) {
+  function drawPhotoWithFrame(ctx, photoImg, x, y, w, h, shape, accent, borderWidth = 4) {
     ctx.save();
     if (shape === "circle") {
       const r = Math.min(w, h) / 2;
       const cx = x + w / 2;
       const cy = y + h / 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r + 7, 0, Math.PI * 2);
-      ctx.fillStyle = hexToRgba(accent, 0.14);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = accent;
-      ctx.stroke();
-
+      if (borderWidth > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + borderWidth + 3, 0, Math.PI * 2);
+        ctx.fillStyle = hexToRgba(accent, 0.14);
+        ctx.fill();
+        ctx.lineWidth = borderWidth;
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+      }
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.clip();
       drawCoverImage(ctx, photoImg, cx - r, cy - r, r * 2, r * 2, 0);
+    } else if (shape === "hexagon") {
+      const r = Math.min(w, h) / 2;
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      if (borderWidth > 0) {
+        polygonPath(ctx, cx, cy, 6, r + borderWidth + 3, -Math.PI / 2);
+        ctx.fillStyle = hexToRgba(accent, 0.14);
+        ctx.fill();
+        ctx.lineWidth = borderWidth;
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+      }
+      drawCoverImage(ctx, photoImg, cx - r, cy - r, r * 2, r * 2, 0, () => polygonPath(ctx, cx, cy, 6, r, -Math.PI / 2));
     } else {
       const rad = shape === "square" ? 2 : 16;
-      roundRectPath(ctx, x - 6, y - 6, w + 12, h + 12, shape === "square" ? 4 : 22);
-      ctx.fillStyle = hexToRgba(accent, 0.14);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = accent;
-      ctx.stroke();
+      if (borderWidth > 0) {
+        roundRectPath(ctx, x - borderWidth - 2, y - borderWidth - 2, w + (borderWidth + 2) * 2, h + (borderWidth + 2) * 2, shape === "square" ? 4 : 22);
+        ctx.fillStyle = hexToRgba(accent, 0.14);
+        ctx.fill();
+        ctx.lineWidth = borderWidth;
+        ctx.strokeStyle = accent;
+        ctx.stroke();
+      }
       drawCoverImage(ctx, photoImg, x, y, w, h, rad);
     }
     ctx.restore();
@@ -397,7 +621,6 @@
       ctx.fillStyle = accent;
       ctx.fillRect(0, 0, W, headerH);
     } else {
-      // modern_header
       const grad = ctx.createLinearGradient(0, 0, W, 0);
       grad.addColorStop(0, accent);
       grad.addColorStop(1, secondary);
@@ -445,100 +668,118 @@
 
   function drawPortraitFront(ctx, W, H, project, card, opts) {
     const { accent, secondary, photoImg, signImg, isDarkCard, fontFamily, fontScale, textColor } = opts;
-    const headerH = 166;
+    const lay = project.custom_layout || {};
+    const headerH = Math.round(Math.min(185, H * 0.165));
 
     drawHeaderStyle(ctx, W, H, project, opts, headerH);
 
     // Role / Category badge
-    const defaultCat = ({
-      school: "STUDENT ID CARD",
-      college: "STUDENT IDENTITY CARD",
-      company: "EMPLOYEE ID CARD",
-      event: "OFFICIAL ACCESS PASS",
-    }[project.category] || "IDENTITY CARD");
-    const catLabel = (project.badge_text || "").trim() || defaultCat;
+    if (lay.show_badge !== false) {
+      const defaultCat = ({
+        school: "STUDENT ID CARD",
+        college: "STUDENT IDENTITY CARD",
+        company: "EMPLOYEE ID CARD",
+        event: "OFFICIAL ACCESS PASS",
+      }[project.category] || "IDENTITY CARD");
+      const catLabel = (project.badge_text || "").trim() || defaultCat;
 
-    ctx.save();
-    roundRectPath(ctx, W / 2 - 155, 146, 310, 40, 20);
-    ctx.fillStyle = isDarkCard ? "#1f2937" : "#ffffff";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = accent;
-    ctx.stroke();
-    ctx.fillStyle = accent;
-    const bSize = fitText(ctx, catLabel.toUpperCase(), 280, 20, "800", fontFamily);
-    ctx.font = `800 ${bSize}px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(catLabel.toUpperCase(), W / 2, 166);
-    ctx.restore();
-
-    // Photo frame
-    const shape = project.photo_shape || "rounded";
-    const photoW = shape === "circle" ? 248 : 228;
-    const photoH = shape === "circle" ? 248 : 276;
-    const photoX = (W - photoW) / 2;
-    const photoY = shape === "circle" ? 216 : 208;
-
-    drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent);
-
-    // Full Name
-    const nameY = 524;
-    const fullName = (card.full_name || "FULL NAME").toUpperCase();
-    const nameSize = fitText(ctx, fullName, W - 56, Math.round(36 * fontScale), "800", fontFamily);
-    ctx.font = `800 ${nameSize}px ${fontFamily}`;
-    ctx.fillStyle = textColor;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(fullName, W / 2, nameY);
-
-    // Highlight ID pill / sub-tag
-    if (card.card_code) {
       ctx.save();
-      roundRectPath(ctx, W / 2 - 135, 554, 270, 38, 10);
-      ctx.fillStyle = hexToRgba(accent, isDarkCard ? 0.22 : 0.1);
+      roundRectPath(ctx, W / 2 - 155, headerH - 20, 310, 40, 20);
+      ctx.fillStyle = isDarkCard ? "#1f2937" : "#ffffff";
       ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
       ctx.fillStyle = accent;
-      ctx.font = `700 ${Math.round(22 * fontScale)}px ${fontFamily}`;
-      ctx.fillText(`ID: ${card.card_code}`, W / 2, 573);
+      const bSize = fitText(ctx, catLabel.toUpperCase(), 280, 20, "800", fontFamily);
+      ctx.font = `800 ${bSize}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(catLabel.toUpperCase(), W / 2, headerH);
       ctx.restore();
     }
 
-    // Dynamic fields grid
-    const fields = project.fields || [];
-    const values = card.fields || {};
-    let y = 616;
-    const maxY = H - 122;
-    const rowStep = Math.min(46, Math.floor((maxY - y) / Math.max(fields.length, 1)));
+    const shape = project.photo_shape || "rounded";
+    const borderW = Number(lay.photo_border ?? 4);
+    const hasCustomPos = Boolean(lay.custom_pos_active);
 
-    ctx.textBaseline = "middle";
-    for (const f of fields) {
-      const val = values[f.key];
-      if (!val) continue;
-      if (y + rowStep > maxY + 12) break;
-      ctx.textAlign = "left";
-      ctx.font = `600 ${Math.round(20 * fontScale)}px ${fontFamily}`;
-      ctx.fillStyle = isDarkCard ? "#9ca3af" : "#64748b";
-      ctx.fillText(f.label, 42, y);
+    if (hasCustomPos) {
+      const pxPct = Number(lay.photo_x ?? 50);
+      const pyPct = Number(lay.photo_y ?? 21);
+      const sizePct = Number(lay.photo_size ?? 36);
+      const txPct = Number(lay.text_x ?? 50);
+      const tyPct = Number(lay.text_y ?? 52);
+      const align = lay.text_align || "center";
 
+      const photoW = Math.round((W * sizePct) / 100);
+      const photoH = shape === "circle" || shape === "hexagon" ? photoW : Math.round(photoW * 1.22);
+      const photoX = Math.round((W * pxPct) / 100 - photoW / 2);
+      const photoY = Math.round((H * pyPct) / 100);
+      drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
+
+      const textX = Math.round((W * txPct) / 100);
+      const textY = Math.round((H * tyPct) / 100);
+      const maxW = align === "center" ? Math.max(180, W - 64) : align === "right" ? Math.max(160, textX - 24) : Math.max(160, W - textX - 28);
+      drawFieldsBlock(ctx, textX, textY, maxW, align, W, H, project, card, opts);
+    } else {
+      // Classic clean centered Portrait grid
+      const photoW = shape === "circle" || shape === "hexagon" ? Math.round(W * 0.39) : Math.round(W * 0.36);
+      const photoH = shape === "circle" || shape === "hexagon" ? photoW : Math.round(photoW * 1.21);
+      const photoX = (W - photoW) / 2;
+      const photoY = headerH + (shape === "circle" || shape === "hexagon" ? 48 : 42);
+
+      drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
+
+      const nameY = photoY + photoH + 38;
+      const fullName = (card.full_name || "FULL NAME").toUpperCase();
+      const nameSize = fitText(ctx, fullName, W - 56, Math.round(36 * fontScale), "800", fontFamily);
+      ctx.font = `800 ${nameSize}px ${fontFamily}`;
       ctx.fillStyle = textColor;
-      const valStr = String(val);
-      const valSize = fitText(ctx, valStr, W - 265, Math.round(22 * fontScale), "700", fontFamily);
-      ctx.font = `700 ${valSize}px ${fontFamily}`;
-      ctx.fillText(":  " + valStr, 212, y);
+      ctx.textAlign = lay.text_align || "center";
+      ctx.textBaseline = "middle";
+      const anchorX = ctx.textAlign === "left" ? 42 : ctx.textAlign === "right" ? W - 42 : W / 2;
+      ctx.fillText(fullName, anchorX, nameY);
 
-      // Divider hair line
-      ctx.fillStyle = isDarkCard ? "rgba(255,255,255,0.08)" : "rgba(148,163,184,0.22)";
-      ctx.fillRect(42, y + rowStep * 0.48, W - 84, 2);
-      y += rowStep;
+      if (card.card_code && lay.show_id_pill !== false) {
+        const pillX = ctx.textAlign === "left" ? 42 : ctx.textAlign === "right" ? W - 312 : W / 2 - 135;
+        ctx.save();
+        roundRectPath(ctx, pillX, nameY + 26, 270, 38, 10);
+        ctx.fillStyle = hexToRgba(accent, isDarkCard ? 0.22 : 0.1);
+        ctx.fill();
+        ctx.fillStyle = accent;
+        ctx.font = `700 ${Math.round(22 * fontScale)}px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.fillText(`ID: ${card.card_code}`, pillX + 135, nameY + 45);
+        ctx.restore();
+      }
+
+      const fields = project.fields || [];
+      const values = card.fields || {};
+      let y = nameY + (card.card_code && lay.show_id_pill !== false ? 88 : 44);
+      const maxY = H - (lay.show_footer === false ? 30 : 122);
+      const rowStep = Math.min(46, Math.floor((maxY - y) / Math.max(fields.length, 1)));
+
+      ctx.textBaseline = "middle";
+      for (const f of fields) {
+        const val = values[f.key];
+        if (!val) continue;
+        if (y + rowStep > maxY + 12) break;
+        ctx.textAlign = "left";
+        ctx.font = `600 ${Math.round(20 * fontScale)}px ${fontFamily}`;
+        ctx.fillStyle = isDarkCard ? "#9ca3af" : "#64748b";
+        ctx.fillText(f.label, 42, y);
+
+        ctx.fillStyle = textColor;
+        const valStr = String(val);
+        const valSize = fitText(ctx, valStr, W - 265, Math.round(22 * fontScale), "700", fontFamily);
+        ctx.font = `700 ${valSize}px ${fontFamily}`;
+        ctx.fillText(":  " + valStr, 212, y);
+
+        ctx.fillStyle = isDarkCard ? "rgba(255,255,255,0.08)" : "rgba(148,163,184,0.22)";
+        ctx.fillRect(42, y + rowStep * 0.48, W - 84, 2);
+        y += rowStep;
+      }
     }
-
-    // Footer + Authority signature
-    const footH = 92;
-    ctx.fillStyle = secondary;
-    ctx.fillRect(0, H - footH, W, footH);
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, H - footH, W, 6);
 
     if (signImg) {
       ctx.save();
@@ -553,86 +794,117 @@
       ctx.fillText("Auth. Signatory", W - 112, H - 98);
     }
 
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.font = "600 19px system-ui, sans-serif";
-    const footLine1 = project.org_address || project.org_name || "";
-    const footLine2 = project.org_phone ? `Ph: ${project.org_phone}` : "";
-    ctx.fillText(footLine1.slice(0, 48), W / 2, H - 56);
-    if (footLine2) {
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
-      ctx.font = "500 18px system-ui, sans-serif";
-      ctx.fillText(footLine2, W / 2, H - 26);
+    if (lay.show_footer !== false) {
+      const footH = 92;
+      ctx.fillStyle = secondary;
+      ctx.fillRect(0, H - footH, W, footH);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, H - footH, W, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "600 19px system-ui, sans-serif";
+      const footLine1 = project.org_address || project.org_name || "";
+      const footLine2 = project.org_phone ? `Ph: ${project.org_phone}` : "";
+      ctx.fillText(footLine1.slice(0, 48), W / 2, H - 56);
+      if (footLine2) {
+        ctx.fillStyle = "rgba(255,255,255,0.8)";
+        ctx.font = "500 18px system-ui, sans-serif";
+        ctx.fillText(footLine2, W / 2, H - 26);
+      }
     }
   }
 
   function drawLandscapeFront(ctx, W, H, project, card, opts) {
     const { accent, secondary, photoImg, signImg, isDarkCard, fontFamily, fontScale, textColor } = opts;
+    const lay = project.custom_layout || {};
     const headerH = 136;
 
     drawHeaderStyle(ctx, W, H, project, opts, headerH);
 
-    // Photo on left
     const shape = project.photo_shape || "rounded";
-    const photoX = 44;
-    const photoY = shape === "circle" ? 186 : 166;
-    const photoW = shape === "circle" ? 240 : 240;
-    const photoH = shape === "circle" ? 240 : 296;
+    const borderW = Number(lay.photo_border ?? 4);
+    const hasCustomPos = Boolean(lay.custom_pos_active);
 
-    drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent);
+    if (hasCustomPos) {
+      const pxPct = Number(lay.photo_x ?? 16);
+      const pyPct = Number(lay.photo_y ?? 26);
+      const sizePct = Number(lay.photo_size ?? 24);
+      const txPct = Number(lay.text_x ?? 31);
+      const tyPct = Number(lay.text_y ?? 29);
+      const align = lay.text_align || "left";
 
-    if (card.card_code) {
-      ctx.save();
-      roundRectPath(ctx, photoX, 480, photoW, 44, 10);
-      ctx.fillStyle = accent;
-      ctx.fill();
-      ctx.fillStyle = isDarkCard ? "#111827" : "#ffffff";
-      ctx.font = `800 ${Math.round(22 * fontScale)}px ${fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(card.card_code, photoX + photoW / 2, 502);
-      ctx.restore();
-    }
+      const photoW = Math.round((W * sizePct) / 100);
+      const photoH = shape === "circle" || shape === "hexagon" ? photoW : Math.round(photoW * 1.22);
+      const photoX = Math.round((W * pxPct) / 100 - photoW / 2);
+      const photoY = Math.round((H * pyPct) / 100);
+      drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
 
-    // Right column details
-    const infoX = 316;
-    const maxInfoW = W - infoX - 36;
-    const fullName = (card.full_name || "FULL NAME").toUpperCase();
-    const nameSize = fitText(ctx, fullName, maxInfoW, Math.round(38 * fontScale), "800", fontFamily);
-    ctx.font = `800 ${nameSize}px ${fontFamily}`;
-    ctx.fillStyle = textColor;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(fullName, infoX, 186);
+      const textX = Math.round((W * txPct) / 100);
+      const textY = Math.round((H * tyPct) / 100);
+      const maxW = align === "center" ? Math.max(220, W - 80) : align === "right" ? Math.max(180, textX - 28) : Math.max(180, W - textX - 32);
+      drawFieldsBlock(ctx, textX, textY, maxW, align, W, H, project, card, opts);
+    } else {
+      const photoX = 44;
+      const photoY = shape === "circle" || shape === "hexagon" ? 186 : 166;
+      const photoW = 240;
+      const photoH = shape === "circle" || shape === "hexagon" ? 240 : 296;
 
-    ctx.fillStyle = accent;
-    ctx.fillRect(infoX, 214, 140, 5);
+      drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
 
-    const fields = project.fields || [];
-    const values = card.fields || {};
-    let y = 252;
-    const maxY = H - 96;
-    const step = Math.min(48, Math.floor((maxY - y) / Math.max(fields.length, 1)));
+      if (card.card_code && lay.show_id_pill !== false) {
+        ctx.save();
+        roundRectPath(ctx, photoX, 480, photoW, 44, 10);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.fillStyle = isDarkCard ? "#111827" : "#ffffff";
+        ctx.font = `800 ${Math.round(22 * fontScale)}px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(card.card_code, photoX + photoW / 2, 502);
+        ctx.restore();
+      }
 
-    for (const f of fields) {
-      const val = values[f.key];
-      if (!val) continue;
-      if (y + step > maxY + 12) break;
-      ctx.font = `600 ${Math.round(20 * fontScale)}px ${fontFamily}`;
-      ctx.fillStyle = isDarkCard ? "#9ca3af" : "#64748b";
-      ctx.fillText(f.label, infoX, y);
-
-      const vSize = fitText(ctx, String(val), maxInfoW - 190, Math.round(22 * fontScale), "700", fontFamily);
-      ctx.font = `700 ${vSize}px ${fontFamily}`;
+      const align = lay.text_align || "left";
+      const infoX = align === "right" ? W - 36 : align === "center" ? (316 + W - 36) / 2 : 316;
+      const maxInfoW = W - 316 - 36;
+      const fullName = (card.full_name || "FULL NAME").toUpperCase();
+      const nameSize = fitText(ctx, fullName, maxInfoW, Math.round(38 * fontScale), "800", fontFamily);
+      ctx.font = `800 ${nameSize}px ${fontFamily}`;
       ctx.fillStyle = textColor;
-      ctx.fillText(":  " + String(val), infoX + 178, y);
+      ctx.textAlign = align;
+      ctx.textBaseline = "middle";
+      ctx.fillText(fullName, infoX, 186);
 
-      ctx.fillStyle = isDarkCard ? "rgba(255,255,255,0.08)" : "rgba(148,163,184,0.22)";
-      ctx.fillRect(infoX, y + step * 0.46, maxInfoW, 2);
-      y += step;
+      ctx.fillStyle = accent;
+      const barX = align === "right" ? infoX - 140 : align === "center" ? infoX - 70 : infoX;
+      ctx.fillRect(barX, 214, 140, 5);
+
+      const fields = project.fields || [];
+      const values = card.fields || {};
+      let y = 252;
+      const maxY = H - 96;
+      const step = Math.min(48, Math.floor((maxY - y) / Math.max(fields.length, 1)));
+
+      for (const f of fields) {
+        const val = values[f.key];
+        if (!val) continue;
+        if (y + step > maxY + 12) break;
+        ctx.textAlign = "left";
+        ctx.font = `600 ${Math.round(20 * fontScale)}px ${fontFamily}`;
+        ctx.fillStyle = isDarkCard ? "#9ca3af" : "#64748b";
+        ctx.fillText(f.label, 316, y);
+
+        const vSize = fitText(ctx, String(val), maxInfoW - 190, Math.round(22 * fontScale), "700", fontFamily);
+        ctx.font = `700 ${vSize}px ${fontFamily}`;
+        ctx.fillStyle = textColor;
+        ctx.fillText(":  " + String(val), 316 + 178, y);
+
+        ctx.fillStyle = isDarkCard ? "rgba(255,255,255,0.08)" : "rgba(148,163,184,0.22)";
+        ctx.fillRect(316, y + step * 0.46, maxInfoW, 2);
+        y += step;
+      }
     }
 
-    // Signature bottom right
     if (signImg) {
       drawContainImage(ctx, signImg, W - 190, H - 134, 150, 44);
       ctx.font = "600 16px system-ui, sans-serif";
@@ -641,25 +913,25 @@
       ctx.fillText("Authorized Signatory", W - 115, H - 80);
     }
 
-    // Footer bar
-    ctx.fillStyle = secondary;
-    ctx.fillRect(0, H - 62, W, 62);
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, H - 62, W, 5);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "600 20px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText((project.org_address || project.org_name || "").slice(0, 56), 34, H - 30);
-    if (project.org_phone) {
-      ctx.textAlign = "right";
-      ctx.fillText(`Ph: ${project.org_phone}`, W - 34, H - 30);
+    if (lay.show_footer !== false) {
+      ctx.fillStyle = secondary;
+      ctx.fillRect(0, H - 62, W, 62);
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, H - 62, W, 5);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 20px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText((project.org_address || project.org_name || "").slice(0, 56), 34, H - 30);
+      if (project.org_phone) {
+        ctx.textAlign = "right";
+        ctx.fillText(`Ph: ${project.org_phone}`, W - 34, H - 30);
+      }
     }
   }
 
   function drawCardBack(ctx, W, H, isPortrait, project, card, opts) {
     const { accent, secondary, logoImg } = opts;
 
-    // Top accent strip
     ctx.fillStyle = secondary;
     ctx.fillRect(0, 0, W, 86);
     ctx.fillStyle = accent;
@@ -695,7 +967,6 @@
       y += Math.max(44, lines.length * 28 + 18);
     }
 
-    // QR Code
     if (project.show_qr && global.QRStudio) {
       const qrSize = isPortrait ? 210 : 184;
       const qrX = isPortrait ? (W - qrSize) / 2 : W - qrSize - 48;
@@ -721,7 +992,6 @@
       drawContainImage(ctx, logoImg, W / 2 - 60, H / 2 - 40, 120, 120);
     }
 
-    // Terms & Return Notice
     const termsY = isPortrait ? H - 205 : H - 154;
     const termsW = isPortrait ? W - 84 : W - 290;
     ctx.save();
@@ -742,7 +1012,6 @@
       ctx.fillText(ln, padX + 16, termsY + 54 + idx * 24);
     });
 
-    // Bottom bar
     ctx.fillStyle = secondary;
     ctx.fillRect(0, H - 64, W, 64);
     ctx.fillStyle = "#ffffff";
@@ -756,6 +1025,9 @@
 
   global.CardRenderer = {
     renderCardFace,
+    getCardDims,
+    getDefaultLayout,
+    CARD_SIZE_PRESETS,
     DPI_300_LANDSCAPE,
     DPI_300_PORTRAIT,
   };
