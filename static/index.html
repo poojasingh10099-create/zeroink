@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
   <link rel="icon" type="image/png" href="/static/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/static/css/app.css?v=27" />
+  <link rel="stylesheet" href="/static/css/app.css?v=28" />
 </head>
 <body>
   <header class="topbar">
@@ -310,418 +310,508 @@
       <div class="tpl-gallery-box" id="tplGallerySection">
         <div class="section-head" style="margin-bottom:8px;">
           <div>
-            <h3 style="margin:0;font-size:15px;">Ready-Made Templates (Tap to Open in Studio ↓)</h3>
-            <small style="color:var(--muted);">32+ designer layouts across School, College, Company, Medical &amp; Events</small>
+            <h3 style="margin:0;font-size:15px;">Ready-Made Templates (Tap Any to Fill &amp; Customize)</h3>
+            <small style="color:var(--muted);">32+ curated designs across School, College, Company, Medical &amp; Events</small>
           </div>
-          <div class="filter-chips" id="tplCategoryFilters">
-            <button type="button" class="chip active" data-tcat="all">All (32+)</button>
-            <button type="button" class="chip" data-tcat="custom">⭐ My Uploaded</button>
-            <button type="button" class="chip" data-tcat="school">School</button>
-            <button type="button" class="chip" data-tcat="college">College</button>
-            <button type="button" class="chip" data-tcat="company">Company</button>
-            <button type="button" class="chip" data-tcat="event">Events</button>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <div class="filter-chips" id="tplCategoryFilters">
+              <button type="button" class="chip active" data-tcat="all">All (32+)</button>
+              <button type="button" class="chip" data-tcat="custom">⭐ My Uploaded</button>
+              <button type="button" class="chip" data-tcat="school">School</button>
+              <button type="button" class="chip" data-tcat="college">College</button>
+              <button type="button" class="chip" data-tcat="company">Company</button>
+              <button type="button" class="chip" data-tcat="event">Events</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnToggleTplGallery">Hide Gallery ▴</button>
           </div>
         </div>
         <div id="tplGalleryGrid" class="tpl-gallery-grid"></div>
       </div>
 
-      <!-- Selected Template Banner & Auto-Scroll Target -->
+      <!-- Studio Command Bar (Undo/Redo, Switch Templates, Save, Export) -->
       <div id="designerWorkspaceAnchor" tabindex="-1" class="selected-tpl-banner" aria-live="polite">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="pill ok" id="selectedTplBadge">Active Studio</span>
-          <strong id="selectedTplName" style="font-size:13.5px;">Customize your Card Design below</strong>
+        <div class="studio-cmd-left">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnJumpToTemplates">🧩 Templates ▾</button>
+          <strong id="selectedTplName" style="font-size:13.5px;">Active Template Studio</strong>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnJumpToTemplates">↑ All Templates</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnSaveTemplateTop">💾 Save</button>
+        <div class="studio-cmd-right">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnStudioUndo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnStudioRedo" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveTemplateTop">💾 Save Design</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnStudioExportCard">🖨️ Export PDF</button>
         </div>
       </div>
 
       <div class="designer-layout">
         <div class="card-box">
-          <!-- Clean 4-Tab Canva Dock (Uncluttered: 1 clean panel at a time) -->
-          <div class="canva-dock-tabs" id="canvaDockTabs" role="tablist">
-            <button type="button" class="canva-dock-tab active" data-dpane="style">🎨 Style</button>
-            <button type="button" class="canva-dock-tab" data-dpane="layout">📐 Move/Size</button>
-            <button type="button" class="canva-dock-tab" data-dpane="elements">🔷 Shapes+</button>
-            <button type="button" class="canva-dock-tab" data-dpane="info">📝 Info</button>
+          <!-- Primary 2-Mode Switcher: Fill Card Data vs Customize Design -->
+          <div class="studio-mode-switch" id="studioModeSwitch" role="tablist">
+            <button type="button" class="studio-mode-btn active" data-smode="fill">✏️ Fill Card Data</button>
+            <button type="button" class="studio-mode-btn" data-smode="design">🎨 Customize Layout</button>
           </div>
 
-          <!-- PANE 1: STYLE & CARD SIZE -->
-          <div class="canva-pane" id="pane-style">
-            <div class="form-grid two">
-              <div class="field">
-                <label>Card Size Preset</label>
-                <select id="desCardSize">
-                  <option value="cr80_portrait">Standard Portrait (54 × 86 mm)</option>
-                  <option value="cr80_landscape">Standard Landscape (86 × 54 mm)</option>
-                  <option value="square_badge">Square Badge (70 × 70 mm)</option>
-                  <option value="event_vip">Large VIP Pass (76 × 108 mm)</option>
-                  <option value="custom">Custom Width × Height (mm)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Category</label>
-                <select id="desCategory">
-                  <option value="school">School</option>
-                  <option value="college">College</option>
-                  <option value="company">Company / Staff</option>
-                  <option value="event">Event / Pass</option>
-                </select>
-              </div>
-            </div>
-            <div id="customCardSizeBox" class="form-grid two hidden">
-              <div class="field"><label>Width (mm)</label><input type="number" id="desCardWmm" min="35" max="150" value="54" /></div>
-              <div class="field"><label>Height (mm)</label><input type="number" id="desCardHmm" min="35" max="160" value="85.6" /></div>
-            </div>
-            <select id="desOrientation" class="hidden">
-              <option value="portrait">Portrait</option>
-              <option value="landscape">Landscape</option>
-            </select>
-
-            <div class="form-grid two">
-              <div class="field">
-                <label>Header Style</label>
-                <select id="desStyle">
-                  <option value="modern_header">Modern Curve</option>
-                  <option value="classic_crest">Classic Gold Strip</option>
-                  <option value="corporate_stripe">Corporate Diagonal</option>
-                  <option value="badge_bold">Bold Banner</option>
-                  <option value="split_sidebar">Side Accent Strip</option>
-                  <option value="lanyard_dark">Dark Press / Crew</option>
-                  <option value="minimal_clean">Minimal Light</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Photo Frame Shape</label>
-                <select id="desPhotoShape">
-                  <option value="rounded">Rounded Passport</option>
-                  <option value="circle">Circle Frame</option>
-                  <option value="hexagon">Hexagon Frame</option>
-                  <option value="square">Sharp Rectangle</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-grid two">
-              <div class="field">
-                <label>Card Background Pattern</label>
-                <select id="desBgPattern">
-                  <option value="none">Clean White</option>
-                  <option value="circles">Soft Circles</option>
-                  <option value="dots">Security Micro Dots</option>
-                  <option value="diagonal">Diagonal Watermark</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Card Badge Title</label>
-                <input type="text" id="desBadgeText" placeholder="e.g. STUDENT ID CARD" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label>Font Style (Tap to Preview)</label>
-              <div class="font-pills" id="desFontPills">
-                <button type="button" class="font-pill active" data-font="sans"><strong style="font-family:system-ui,sans-serif">Aa</strong><span>Modern</span></button>
-                <button type="button" class="font-pill" data-font="display"><strong style="font-family:'Trebuchet MS',sans-serif">Aa</strong><span>Bold</span></button>
-                <button type="button" class="font-pill" data-font="serif"><strong style="font-family:Georgia,serif">Aa</strong><span>Classic</span></button>
-                <button type="button" class="font-pill" data-font="editorial"><strong style="font-family:Palatino,serif">Aa</strong><span>Editorial</span></button>
-                <button type="button" class="font-pill" data-font="rounded"><strong style="font-family:ui-rounded,sans-serif">Aa</strong><span>Rounded</span></button>
-                <button type="button" class="font-pill" data-font="compact"><strong style="font-family:'Arial Narrow',sans-serif">Aa</strong><span>Compact</span></button>
-                <button type="button" class="font-pill" data-font="mono"><strong style="font-family:'Courier New',monospace">Aa</strong><span>Mono</span></button>
-                <button type="button" class="font-pill" data-font="script"><strong style="font-family:'Brush Script MT',cursive">Aa</strong><span>Script</span></button>
-              </div>
-              <input type="hidden" id="desFontFamily" value="sans" />
-            </div>
-
-            <div class="field">
-              <label>Quick Color Themes (1-Tap)</label>
-              <div class="swatch-row" id="desColorSwatches">
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#1d4ed8,#0f172a)" data-a="#1d4ed8" data-s="#0f172a" data-bg="#ffffff" data-t="#0f172a" title="Royal Blue"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#991b1b,#1e293b)" data-a="#991b1b" data-s="#1e293b" data-bg="#fffbeb" data-t="#1e293b" title="Crimson Cream"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0f766e,#134e4a)" data-a="#0f766e" data-s="#134e4a" data-bg="#ffffff" data-t="#0f172a" title="Emerald"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#7c3aed,#1e1b4b)" data-a="#7c3aed" data-s="#1e1b4b" data-bg="#ffffff" data-t="#0f172a" title="Purple Indigo"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#d97706,#1c1917)" data-a="#d97706" data-s="#1c1917" data-bg="#ffffff" data-t="#1c1917" title="Amber Gold"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0284c7,#0c4a6e)" data-a="#0284c7" data-s="#0c4a6e" data-bg="#f0f9ff" data-t="#0c4a6e" title="Medical Sky"></button>
-                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#dc2626,#111827)" data-a="#dc2626" data-s="#111827" data-bg="#ffffff" data-t="#111827" title="Crimson Dark"></button>
-              </div>
-            </div>
-
-            <div class="canva-box" id="canvaColorBox">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:12.5px;">🎨 Color &amp; Brush Picker</strong>
-                <button type="button" class="btn btn-primary btn-sm" id="btnEyedropperBrush">🖌️ Pick from Card</button>
-              </div>
-              <div class="color-target-tabs" id="colorTargetTabs">
-                <button type="button" class="ctarget-chip active" data-ctarget="accent"><span class="ctarget-dot" id="dotAccent"></span>Header</button>
-                <button type="button" class="ctarget-chip" data-ctarget="secondary"><span class="ctarget-dot" id="dotSecondary"></span>Footer</button>
-                <button type="button" class="ctarget-chip" data-ctarget="cardbg"><span class="ctarget-dot" id="dotCardBg"></span>Card BG</button>
-                <button type="button" class="ctarget-chip" data-ctarget="text"><span class="ctarget-dot" id="dotTextColor"></span>Text</button>
-              </div>
-              <div class="color-spectrum-grid" id="canvaSpectrumGrid"></div>
-              <div class="canva-brush-bar">
-                <input type="color" id="canvaCustomPicker" value="#1d4ed8" style="width:48px;height:36px;padding:2px;border-radius:8px;border:1px solid #cbd5e1;" title="All Colors Spectrum" />
-                <input type="text" id="canvaHexInput" value="#1d4ed8" maxlength="7" style="width:98px;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:13px;" placeholder="#1D4ED8" />
-                <button type="button" class="btn btn-secondary btn-sm hidden" id="btnScreenEyeDropper">🎯 Screen Pick</button>
-              </div>
-              <input type="hidden" id="desAccent" value="#1d4ed8" />
-              <input type="hidden" id="desSecondary" value="#0f172a" />
-              <input type="hidden" id="desCardBg" value="#ffffff" />
-              <input type="hidden" id="desTextColor" value="#0f172a" />
-            </div>
-          </div>
-
-          <!-- PANE 2: MOVE, ALIGN & RESIZE PHOTO / NAME / ELEMENTS -->
-          <div class="canva-pane hidden" id="pane-layout">
-            <div class="canva-box">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:12.5px;">🖼️ Photo Position &amp; Size</strong>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn btn-secondary btn-sm" data-palign="18">Left</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-palign="50">Center</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-palign="82">Right</button>
+          <!-- PRIMARY MODE 1: FILL CARD DATA & PHOTO (INSTANT LIVE CARD) -->
+          <div id="studioFillModePane">
+            <div class="studio-fill-photo-bar">
+              <img id="studioFillPhotoThumb" alt="Card Photo Preview" />
+              <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:170px;">
+                <strong style="font-size:12.5px;">Passport Photo for This Card</strong>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnStudioCam">📷 Camera</button>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    🖼️ Upload Photo
+                    <input type="file" id="studioFillPhotoInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnStudioRecrop">✂️ Crop</button>
                 </div>
               </div>
-              <div class="form-grid two">
-                <div class="field"><label>Photo Size (%)</label><input type="range" id="layPhotoSize" min="15" max="62" value="36" /></div>
-                <div class="field"><label>Photo Border (px)</label><input type="range" id="layPhotoBorder" min="0" max="12" value="4" /></div>
-              </div>
-              <div class="form-grid two">
-                <div class="field"><label>Left ↔ Right (%)</label><input type="range" id="layPhotoX" min="10" max="90" value="50" /></div>
-                <div class="field"><label>Top ↕ Bottom (%)</label><input type="range" id="layPhotoY" min="5" max="72" value="21" /></div>
-              </div>
             </div>
 
-            <div class="canva-box">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:12.5px;">✍️ Name &amp; Text Alignment</strong>
-                <div style="display:flex;gap:4px;" id="textAlignGroup">
-                  <button type="button" class="btn btn-secondary btn-sm" data-talign="left">◀ Left</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-talign="center">⬌ Center</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-talign="right">▶ Right</button>
-                </div>
-              </div>
-              <div class="form-grid two">
-                <div class="field"><label>Text Left ↔ Right (%)</label><input type="range" id="layTextX" min="6" max="94" value="50" /></div>
-                <div class="field"><label>Text Top ↕ Bottom (%)</label><input type="range" id="layTextY" min="14" max="86" value="52" /></div>
-              </div>
+            <div class="form-grid">
               <div class="form-grid two">
                 <div class="field">
-                  <label>Text Size</label>
-                  <select id="desFontScale">
-                    <option value="0.88">Small</option>
-                    <option value="1">Standard</option>
-                    <option value="1.15">Large Bold</option>
-                    <option value="1.28">Extra Large</option>
-                  </select>
+                  <label>ID / Roll / Emp No</label>
+                  <input type="text" id="fillCardCode" placeholder="e.g. ID-2026-01" />
                 </div>
                 <div class="field">
-                  <label>QR Code on Back</label>
-                  <select id="desShowQr">
-                    <option value="1">Show QR Code</option>
-                    <option value="0">Hide QR Code</option>
-                  </select>
+                  <label>Full Name (Printed on Card)</label>
+                  <input type="text" id="fillCardName" placeholder="e.g. Aarav Sharma" />
                 </div>
               </div>
-            </div>
 
-            <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;font-weight:700;">
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desShowIdPill" checked style="width:auto;" /> Show ID Pill</label>
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desShowFooter" checked style="width:auto;" /> Show Footer</label>
-              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desLanyardHole" style="width:auto;" /> Lanyard Slot</label>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnResetFreeformLayout">↺ Reset Default Positions</button>
-          </div>
+              <div id="studioDynamicFields" class="form-grid two"></div>
 
-          <!-- PANE 3: CANVA SHAPES, STICKERS, MOBILE UPLOAD & PASTE -->
-          <div class="canva-pane hidden" id="pane-elements">
-            <div class="canva-box">
-              <strong style="font-size:12.5px;">🔷 Tap to Add Shapes (Like Canva)</strong>
-              <div class="canva-shape-grid" id="canvaShapePalette">
-                <button type="button" class="canva-shape-btn" data-addshape="rect"><span>▭</span>Box</button>
-                <button type="button" class="canva-shape-btn" data-addshape="pill"><span>💊</span>Pill</button>
-                <button type="button" class="canva-shape-btn" data-addshape="circle"><span>⚪</span>Circle</button>
-                <button type="button" class="canva-shape-btn" data-addshape="ring"><span>⭕</span>Ring</button>
-                <button type="button" class="canva-shape-btn" data-addshape="triangle"><span>🔺</span>Triangle</button>
-                <button type="button" class="canva-shape-btn" data-addshape="diamond"><span>🔶</span>Diamond</button>
-                <button type="button" class="canva-shape-btn" data-addshape="star"><span>⭐</span>Star</button>
-                <button type="button" class="canva-shape-btn" data-addshape="ribbon"><span>🎗️</span>Ribbon</button>
-                <button type="button" class="canva-shape-btn" data-addshape="wave"><span>〰️</span>Wave</button>
-                <button type="button" class="canva-shape-btn" data-addshape="line"><span>➖</span>Line</button>
-              </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-                  🖼️ Upload Image / Sticker
-                  <input type="file" id="canvaAddImageInput" accept="image/*" class="hidden" />
-                </label>
-                <button type="button" class="btn btn-secondary btn-sm" id="btnCanvaPasteImg">📋 Paste Image</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btnCanvaAddText">🔤 + Add Text</button>
-              </div>
-              <div id="canvaPasteDropHint" class="hidden" style="display:flex;gap:6px;align-items:center;">
-                <input type="text" id="canvaPasteBox" placeholder="Long-press / Ctrl+V here to paste copied image..." style="flex:1;padding:6px 10px;border:1.5px dashed var(--primary);border-radius:8px;font-size:12px;" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label>Added Layers (Tap to Edit or Drag on Card)</label>
-              <div id="canvaLayersList" class="canva-layer-list"></div>
-            </div>
-
-            <!-- Selected Layer Controls (shown cleanly only when a layer is active) -->
-            <div id="canvaLayerInspector" class="canva-box hidden">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <strong id="canvaInspectorTitle" style="font-size:12.5px;">Selected Layer</strong>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnLayerDup" title="Duplicate">⧉</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btnLayerFront" title="Bring Forward">⬆</button>
-                  <button type="button" class="btn btn-danger btn-sm" id="btnLayerDelete">🗑️</button>
-                </div>
-              </div>
-              <div id="layerTextEditRow" class="field hidden">
-                <label>Text Content</label>
-                <input type="text" id="layerTextVal" />
-              </div>
-              <div class="form-grid two">
-                <div class="field"><label>Left ↔ Right (%)</label><input type="range" id="layerXRange" min="2" max="98" value="50" /></div>
-                <div class="field"><label>Top ↕ Bottom (%)</label><input type="range" id="layerYRange" min="2" max="98" value="50" /></div>
-              </div>
-              <div class="form-grid two">
-                <div class="field"><label>Width / Size (%)</label><input type="range" id="layerWRange" min="5" max="100" value="28" /></div>
-                <div class="field"><label>Height (%)</label><input type="range" id="layerHRange" min="4" max="100" value="18" /></div>
-              </div>
-              <div class="form-grid two">
-                <div class="field"><label>Rotate (°)</label><input type="range" id="layerRotRange" min="-180" max="180" value="0" /></div>
-                <div class="field"><label>Opacity (%)</label><input type="range" id="layerAlphaRange" min="10" max="100" value="90" /></div>
-              </div>
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;">
-                  Color <input type="color" id="layerColorPicker" value="#1d4ed8" style="width:40px;height:30px;padding:1px;border-radius:6px;" />
-                </label>
-                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;">
-                  <input type="checkbox" id="layerBehindChk" style="width:auto;" /> Behind Photo/Text
-                </label>
-                <select id="layerSideSelect" style="width:auto;padding:4px 8px;font-size:12px;">
-                  <option value="front">Front Side</option>
-                  <option value="back">Back Side</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- PANE 4: INFO, LOGOS, CUSTOM TEMPLATE & FIELDS -->
-          <div class="canva-pane hidden" id="pane-info">
-            <div class="field">
-              <label>Organization Name (Header)</label>
-              <input type="text" id="desOrgName" />
-            </div>
-            <div class="field">
-              <label>Subtitle / Session / Tagline</label>
-              <input type="text" id="desOrgSub" />
-            </div>
-            <div class="form-grid two">
-              <div class="field"><label>Phone / Helpline</label><input type="text" id="desPhone" /></div>
-              <div class="field"><label>Address (Footer)</label><input type="text" id="desAddress" /></div>
-            </div>
-            <div class="field">
-              <label>Back-Side Instructions / Terms</label>
-              <textarea id="desTerms" rows="2"></textarea>
-            </div>
-            <div class="field">
-              <label>Upload Logo, Signature &amp; Test ID Photo</label>
-              <div class="upload-tiles">
-                <div class="upload-tile">
-                  <img id="desLogoThumb" alt="Logo" />
-                  <span style="font-size:11.5px;font-weight:700;">Org Logo</span>
-                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                    Upload
-                    <input type="file" id="desLogoInput" accept="image/*" class="hidden" />
-                  </label>
-                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearLogo">Clear</button>
-                </div>
-                <div class="upload-tile">
-                  <img id="desSignThumb" alt="Sign" />
-                  <span style="font-size:11.5px;font-weight:700;">Signature</span>
-                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                    Upload
-                    <input type="file" id="desSignInput" accept="image/*" class="hidden" />
-                  </label>
-                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSign">Clear</button>
-                </div>
-                <div class="upload-tile">
-                  <img id="desPhotoThumb" alt="ID Photo" />
-                  <span style="font-size:11.5px;font-weight:700;">ID Photo</span>
-                  <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnDesCam">📷</button>
+              <details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;margin-top:4px;">
+                <summary style="font-size:12.5px;font-weight:750;cursor:pointer;color:#1e293b;">🏫 School / Organization Header &amp; Logo</summary>
+                <div class="form-grid" style="margin-top:10px;">
+                  <div class="field"><label>Organization / School Name</label><input type="text" id="fillOrgNameQuick" placeholder="e.g. SUNRISE PUBLIC SCHOOL" /></div>
+                  <div class="field"><label>Subtitle / Session</label><input type="text" id="fillOrgSubQuick" placeholder="e.g. CBSE • Session 2026-27" /></div>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                      🖼️ Gallery
-                      <input type="file" id="desSamplePhotoInput" accept="image/*" class="hidden" />
+                      🏷️ Upload Org Logo
+                      <input type="file" id="fillLogoQuickInput" accept="image/*" class="hidden" />
                     </label>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnFillOpenCustomize">Open Full Design Tools →</button>
                   </div>
-                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSamplePhoto">Clear</button>
                 </div>
-              </div>
+              </details>
             </div>
 
-            <div class="canva-box" id="customTplPanel">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:12.5px;">📤 Upload School / College Old Blank Template</strong>
-                <label style="font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;">
-                  <input type="checkbox" id="desUseCustomBg" style="width:auto;" />
-                  <span>Use Custom BG</span>
-                </label>
-              </div>
-              <div class="form-grid two">
-                <div class="upload-tile">
-                  <img id="desCustomFrontThumb" alt="Front Template" />
-                  <span style="font-size:11px;font-weight:700;">Front Template</span>
-                  <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-                    📤 Upload Front
-                    <input type="file" id="desCustomFrontInput" accept="image/*" class="hidden" />
-                  </label>
-                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomFront">Clear</button>
-                </div>
-                <div class="upload-tile">
-                  <img id="desCustomBackThumb" alt="Back Template" />
-                  <span style="font-size:11px;font-weight:700;">Back Template</span>
-                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-                    📤 Upload Back
-                    <input type="file" id="desCustomBackInput" accept="image/*" class="hidden" />
-                  </label>
-                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomBack">Clear</button>
-                </div>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm hidden" id="btnSaveCustomTplLibrary">⭐ Save to My Templates Library</button>
-            </div>
-
-            <div class="field">
-              <label>Front Card Fields (Add / Remove)</label>
-              <div id="desFrontFieldsList" style="display:flex;flex-direction:column;gap:6px;"></div>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnAddFrontField" style="margin-top:6px;">+ Add Field</button>
+            <div class="studio-fill-actions">
+              <button type="button" class="btn btn-primary" id="btnStudioSaveCard">✅ Save Card to Order</button>
+              <button type="button" class="btn btn-success" id="btnStudioExportThisCard">🖨️ Print / Download Card</button>
             </div>
           </div>
 
-          <button class="btn btn-primary btn-block" id="btnSaveTemplate" style="margin-top:12px;">💾 Save Template Changes</button>
+          <!-- PRIMARY MODE 2: CANVA CUSTOMIZE DESIGN & SHAPES -->
+          <div id="studioDesignModePane" class="hidden">
+            <!-- Clean 4-Tab Canva Dock (Uncluttered: 1 clean panel at a time) -->
+            <div class="canva-dock-tabs" id="canvaDockTabs" role="tablist">
+              <button type="button" class="canva-dock-tab active" data-dpane="style">🎨 Style</button>
+              <button type="button" class="canva-dock-tab" data-dpane="layout">📐 Layout</button>
+              <button type="button" class="canva-dock-tab" data-dpane="elements">🔷 Shapes+</button>
+              <button type="button" class="canva-dock-tab" data-dpane="info">⚙️ Fields</button>
+            </div>
+
+            <!-- PANE 1: STYLE & CARD SIZE -->
+            <div class="canva-pane" id="pane-style">
+              <div class="form-grid two">
+                <div class="field">
+                  <label>Card Size Preset</label>
+                  <select id="desCardSize">
+                    <option value="cr80_portrait">Standard Portrait (54 × 86 mm)</option>
+                    <option value="cr80_landscape">Standard Landscape (86 × 54 mm)</option>
+                    <option value="square_badge">Square Badge (70 × 70 mm)</option>
+                    <option value="event_vip">Large VIP Pass (76 × 108 mm)</option>
+                    <option value="custom">Custom Width × Height (mm)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Category</label>
+                  <select id="desCategory">
+                    <option value="school">School</option>
+                    <option value="college">College</option>
+                    <option value="company">Company / Staff</option>
+                    <option value="event">Event / Pass</option>
+                  </select>
+                </div>
+              </div>
+              <div id="customCardSizeBox" class="form-grid two hidden">
+                <div class="field"><label>Width (mm)</label><input type="number" id="desCardWmm" min="35" max="150" value="54" /></div>
+                <div class="field"><label>Height (mm)</label><input type="number" id="desCardHmm" min="35" max="160" value="85.6" /></div>
+              </div>
+              <select id="desOrientation" class="hidden">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+
+              <div class="form-grid two">
+                <div class="field">
+                  <label>Header Style</label>
+                  <select id="desStyle">
+                    <option value="modern_header">Modern Curve</option>
+                    <option value="classic_crest">Classic Gold Strip</option>
+                    <option value="corporate_stripe">Corporate Diagonal</option>
+                    <option value="badge_bold">Bold Banner</option>
+                    <option value="split_sidebar">Side Accent Strip</option>
+                    <option value="lanyard_dark">Dark Press / Crew</option>
+                    <option value="minimal_clean">Minimal Light</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Photo Frame Shape</label>
+                  <select id="desPhotoShape">
+                    <option value="rounded">Rounded Passport</option>
+                    <option value="circle">Circle Frame</option>
+                    <option value="hexagon">Hexagon Frame</option>
+                    <option value="square">Sharp Rectangle</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid two">
+                <div class="field">
+                  <label>Card Background Pattern</label>
+                  <select id="desBgPattern">
+                    <option value="none">Clean White</option>
+                    <option value="circles">Soft Circles</option>
+                    <option value="dots">Security Micro Dots</option>
+                    <option value="diagonal">Diagonal Watermark</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Card Badge Title</label>
+                  <input type="text" id="desBadgeText" placeholder="e.g. STUDENT ID CARD" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Font Style (Tap to Preview)</label>
+                <div class="font-pills" id="desFontPills">
+                  <button type="button" class="font-pill active" data-font="sans"><strong style="font-family:system-ui,sans-serif">Aa</strong><span>Modern</span></button>
+                  <button type="button" class="font-pill" data-font="display"><strong style="font-family:'Trebuchet MS',sans-serif">Aa</strong><span>Bold</span></button>
+                  <button type="button" class="font-pill" data-font="serif"><strong style="font-family:Georgia,serif">Aa</strong><span>Classic</span></button>
+                  <button type="button" class="font-pill" data-font="editorial"><strong style="font-family:Palatino,serif">Aa</strong><span>Editorial</span></button>
+                  <button type="button" class="font-pill" data-font="rounded"><strong style="font-family:ui-rounded,sans-serif">Aa</strong><span>Rounded</span></button>
+                  <button type="button" class="font-pill" data-font="compact"><strong style="font-family:'Arial Narrow',sans-serif">Aa</strong><span>Compact</span></button>
+                  <button type="button" class="font-pill" data-font="mono"><strong style="font-family:'Courier New',monospace">Aa</strong><span>Mono</span></button>
+                  <button type="button" class="font-pill" data-font="script"><strong style="font-family:'Brush Script MT',cursive">Aa</strong><span>Script</span></button>
+                </div>
+                <input type="hidden" id="desFontFamily" value="sans" />
+              </div>
+
+              <div class="field">
+                <label>Quick Color Themes (1-Tap)</label>
+                <div class="swatch-row" id="desColorSwatches">
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#1d4ed8,#0f172a)" data-a="#1d4ed8" data-s="#0f172a" data-bg="#ffffff" data-t="#0f172a" title="Royal Blue"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#991b1b,#1e293b)" data-a="#991b1b" data-s="#1e293b" data-bg="#fffbeb" data-t="#1e293b" title="Crimson Cream"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0f766e,#134e4a)" data-a="#0f766e" data-s="#134e4a" data-bg="#ffffff" data-t="#0f172a" title="Emerald"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#7c3aed,#1e1b4b)" data-a="#7c3aed" data-s="#1e1b4b" data-bg="#ffffff" data-t="#0f172a" title="Purple Indigo"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#d97706,#1c1917)" data-a="#d97706" data-s="#1c1917" data-bg="#ffffff" data-t="#1c1917" title="Amber Gold"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0284c7,#0c4a6e)" data-a="#0284c7" data-s="#0c4a6e" data-bg="#f0f9ff" data-t="#0c4a6e" title="Medical Sky"></button>
+                  <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#dc2626,#111827)" data-a="#dc2626" data-s="#111827" data-bg="#ffffff" data-t="#111827" title="Crimson Dark"></button>
+                </div>
+              </div>
+
+              <div class="canva-box" id="canvaColorBox">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">🎨 Color &amp; Brush Picker</strong>
+                  <button type="button" class="btn btn-primary btn-sm" id="btnEyedropperBrush">🖌️ Pick from Card</button>
+                </div>
+                <div class="color-target-tabs" id="colorTargetTabs">
+                  <button type="button" class="ctarget-chip active" data-ctarget="accent"><span class="ctarget-dot" id="dotAccent"></span>Header</button>
+                  <button type="button" class="ctarget-chip" data-ctarget="secondary"><span class="ctarget-dot" id="dotSecondary"></span>Footer</button>
+                  <button type="button" class="ctarget-chip" data-ctarget="cardbg"><span class="ctarget-dot" id="dotCardBg"></span>Card BG</button>
+                  <button type="button" class="ctarget-chip" data-ctarget="text"><span class="ctarget-dot" id="dotTextColor"></span>Text</button>
+                </div>
+                <div class="color-spectrum-grid" id="canvaSpectrumGrid"></div>
+                <div class="canva-brush-bar">
+                  <input type="color" id="canvaCustomPicker" value="#1d4ed8" style="width:48px;height:36px;padding:2px;border-radius:8px;border:1px solid #cbd5e1;" title="All Colors Spectrum" />
+                  <input type="text" id="canvaHexInput" value="#1d4ed8" maxlength="7" style="width:98px;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:13px;" placeholder="#1D4ED8" />
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="btnScreenEyeDropper">🎯 Screen Pick</button>
+                </div>
+                <input type="hidden" id="desAccent" value="#1d4ed8" />
+                <input type="hidden" id="desSecondary" value="#0f172a" />
+                <input type="hidden" id="desCardBg" value="#ffffff" />
+                <input type="hidden" id="desTextColor" value="#0f172a" />
+              </div>
+            </div>
+
+            <!-- PANE 2: MOVE, ALIGN & RESIZE PHOTO / NAME / ELEMENTS -->
+            <div class="canva-pane hidden" id="pane-layout">
+              <div class="canva-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">🖼️ Photo Position &amp; Size</strong>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-secondary btn-sm" data-palign="18">Left</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-palign="50">Center</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-palign="82">Right</button>
+                  </div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Photo Size (%)</label><input type="range" id="layPhotoSize" min="15" max="62" value="36" /></div>
+                  <div class="field"><label>Photo Border (px)</label><input type="range" id="layPhotoBorder" min="0" max="12" value="4" /></div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Left ↔ Right (%)</label><input type="range" id="layPhotoX" min="10" max="90" value="50" /></div>
+                  <div class="field"><label>Top ↕ Bottom (%)</label><input type="range" id="layPhotoY" min="5" max="72" value="21" /></div>
+                </div>
+              </div>
+
+              <div class="canva-box">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">✍️ Name &amp; Text Alignment</strong>
+                  <div style="display:flex;gap:4px;" id="textAlignGroup">
+                    <button type="button" class="btn btn-secondary btn-sm" data-talign="left">◀ Left</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-talign="center">⬌ Center</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-talign="right">▶ Right</button>
+                  </div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Text Left ↔ Right (%)</label><input type="range" id="layTextX" min="6" max="94" value="50" /></div>
+                  <div class="field"><label>Text Top ↕ Bottom (%)</label><input type="range" id="layTextY" min="14" max="86" value="52" /></div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field">
+                    <label>Text Size</label>
+                    <select id="desFontScale">
+                      <option value="0.88">Small</option>
+                      <option value="1">Standard</option>
+                      <option value="1.15">Large Bold</option>
+                      <option value="1.28">Extra Large</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>QR Code on Back</label>
+                    <select id="desShowQr">
+                      <option value="1">Show QR Code</option>
+                      <option value="0">Hide QR Code</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;font-weight:700;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desShowIdPill" checked style="width:auto;" /> Show ID Pill</label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desShowFooter" checked style="width:auto;" /> Show Footer</label>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="desLanyardHole" style="width:auto;" /> Lanyard Slot</label>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnResetFreeformLayout">↺ Reset Default Positions</button>
+            </div>
+
+            <!-- PANE 3: CANVA SHAPES, STICKERS, MOBILE UPLOAD & PASTE -->
+            <div class="canva-pane hidden" id="pane-elements">
+              <div class="canva-box">
+                <strong style="font-size:12.5px;">🔷 Tap to Add Shapes (Drag Corners to Resize)</strong>
+                <div class="canva-shape-grid" id="canvaShapePalette">
+                  <button type="button" class="canva-shape-btn" data-addshape="rect"><span>▭</span>Box</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="pill"><span>💊</span>Pill</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="circle"><span>⚪</span>Circle</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="ring"><span>⭕</span>Ring</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="triangle"><span>🔺</span>Triangle</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="diamond"><span>🔶</span>Diamond</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="star"><span>⭐</span>Star</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="ribbon"><span>🎗️</span>Ribbon</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="wave"><span>〰️</span>Wave</button>
+                  <button type="button" class="canva-shape-btn" data-addshape="line"><span>➖</span>Line</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                  <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                    🖼️ Upload Image / Sticker
+                    <input type="file" id="canvaAddImageInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCanvaPasteImg">📋 Paste Image</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCanvaAddText">🔤 + Add Text</button>
+                </div>
+                <div id="canvaPasteDropHint" class="hidden" style="display:flex;gap:6px;align-items:center;">
+                  <input type="text" id="canvaPasteBox" placeholder="Long-press / Ctrl+V here to paste copied image..." style="flex:1;padding:6px 10px;border:1.5px dashed var(--primary);border-radius:8px;font-size:12px;" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Added Layers (Tap to Edit or Drag on Card)</label>
+                <div id="canvaLayersList" class="canva-layer-list"></div>
+              </div>
+
+              <div id="canvaLayerInspector" class="canva-box hidden">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <strong id="canvaInspectorTitle" style="font-size:12.5px;">Selected Layer</strong>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnLayerDup" title="Duplicate">⧉</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnLayerFront" title="Bring Forward">⬆</button>
+                    <button type="button" class="btn btn-danger btn-sm" id="btnLayerDelete">🗑️</button>
+                  </div>
+                </div>
+                <div id="layerTextEditRow" class="field hidden">
+                  <label>Text Content</label>
+                  <input type="text" id="layerTextVal" />
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Left ↔ Right (%)</label><input type="range" id="layerXRange" min="2" max="98" value="50" /></div>
+                  <div class="field"><label>Top ↕ Bottom (%)</label><input type="range" id="layerYRange" min="2" max="98" value="50" /></div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Width / Size (%)</label><input type="range" id="layerWRange" min="5" max="100" value="28" /></div>
+                  <div class="field"><label>Height (%)</label><input type="range" id="layerHRange" min="4" max="100" value="18" /></div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Rotate (°)</label><input type="range" id="layerRotRange" min="-180" max="180" value="0" /></div>
+                  <div class="field"><label>Opacity (%)</label><input type="range" id="layerAlphaRange" min="10" max="100" value="90" /></div>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;">
+                    Color <input type="color" id="layerColorPicker" value="#1d4ed8" style="width:40px;height:30px;padding:1px;border-radius:6px;" />
+                  </label>
+                  <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;">
+                    <input type="checkbox" id="layerBehindChk" style="width:auto;" /> Behind Photo/Text
+                  </label>
+                  <select id="layerSideSelect" style="width:auto;padding:4px 8px;font-size:12px;">
+                    <option value="front">Front Side</option>
+                    <option value="back">Back Side</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANE 4: INFO, LOGOS, CUSTOM TEMPLATE & FIELDS -->
+            <div class="canva-pane hidden" id="pane-info">
+              <div class="field">
+                <label>Organization Name (Header)</label>
+                <input type="text" id="desOrgName" />
+              </div>
+              <div class="field">
+                <label>Subtitle / Session / Tagline</label>
+                <input type="text" id="desOrgSub" />
+              </div>
+              <div class="form-grid two">
+                <div class="field"><label>Phone / Helpline</label><input type="text" id="desPhone" /></div>
+                <div class="field"><label>Address (Footer)</label><input type="text" id="desAddress" /></div>
+              </div>
+              <div class="field">
+                <label>Back-Side Instructions / Terms</label>
+                <textarea id="desTerms" rows="2"></textarea>
+              </div>
+              <div class="field">
+                <label>Upload Logo, Signature &amp; Test Photo</label>
+                <div class="upload-tiles">
+                  <div class="upload-tile">
+                    <img id="desLogoThumb" alt="Logo" />
+                    <span style="font-size:11.5px;font-weight:700;">Org Logo</span>
+                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                      Upload
+                      <input type="file" id="desLogoInput" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearLogo">Clear</button>
+                  </div>
+                  <div class="upload-tile">
+                    <img id="desSignThumb" alt="Sign" />
+                    <span style="font-size:11.5px;font-weight:700;">Signature</span>
+                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                      Upload
+                      <input type="file" id="desSignInput" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSign">Clear</button>
+                  </div>
+                  <div class="upload-tile">
+                    <img id="desPhotoThumb" alt="ID Photo" />
+                    <span style="font-size:11.5px;font-weight:700;">ID Photo</span>
+                    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+                      <button type="button" class="btn btn-primary btn-sm" id="btnDesCam">📷</button>
+                      <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                        🖼️ Gallery
+                        <input type="file" id="desSamplePhotoInput" accept="image/*" class="hidden" />
+                      </label>
+                    </div>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSamplePhoto">Clear</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="canva-box" id="customTplPanel">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;">📤 Upload School / College Old Blank Template</strong>
+                  <label style="font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;">
+                    <input type="checkbox" id="desUseCustomBg" style="width:auto;" />
+                    <span>Use Custom BG</span>
+                  </label>
+                </div>
+                <div class="form-grid two">
+                  <div class="upload-tile">
+                    <img id="desCustomFrontThumb" alt="Front Template" />
+                    <span style="font-size:11px;font-weight:700;">Front Template</span>
+                    <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                      📤 Upload Front
+                      <input type="file" id="desCustomFrontInput" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomFront">Clear</button>
+                  </div>
+                  <div class="upload-tile">
+                    <img id="desCustomBackThumb" alt="Back Template" />
+                    <span style="font-size:11px;font-weight:700;">Back Template</span>
+                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                      📤 Upload Back
+                      <input type="file" id="desCustomBackInput" accept="image/*" class="hidden" />
+                    </label>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomBack">Clear</button>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="btnSaveCustomTplLibrary">⭐ Save to My Templates Library</button>
+              </div>
+
+              <div class="field">
+                <label>Front Card Fields (Add / Remove)</label>
+                <div id="desFrontFieldsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnAddFrontField" style="margin-top:6px;">+ Add Field</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="btnSaveTemplate" style="margin-top:12px;">💾 Save Template Changes</button>
+          </div>
         </div>
 
+        <!-- STUDIO INTERACTIVE STAGE -->
         <div class="preview-stage" id="designerPreviewStage">
+          <div class="studio-stage-top">
+            <div class="stage-side-pills" id="stageSidePills" role="group" aria-label="Card side view">
+              <button type="button" class="stage-side-pill active" data-stageview="front">Front</button>
+              <button type="button" class="stage-side-pill" data-stageview="back">Back</button>
+              <button type="button" class="stage-side-pill" data-stageview="both">Both</button>
+            </div>
+            <span class="canva-drag-hint" id="canvaDragHint">Tap element to move, resize corners, or fill</span>
+          </div>
+
           <div id="brushActiveBanner" class="brush-banner hidden">
-            <span>🖌️ Brush Mode ON: Tap/click anywhere on the card or logo below to pick its color!</span>
+            <span>🖌️ Brush Mode ON: Tap anywhere on card to pick its color!</span>
             <button type="button" class="btn btn-secondary btn-sm" id="btnCancelBrush">Cancel</button>
           </div>
-          <div class="canva-drag-hint" id="canvaDragHint">✋ Drag Photo, Name, or Shapes directly on Front Card</div>
+
           <div class="preview-canvas-wrap">
-            <div class="preview-card-box">
-              <span>Front (300 DPI • Drag &amp; Resize)</span>
+            <div class="preview-card-box" id="stageFrontBox">
+              <span>Front (300 DPI)</span>
               <div class="canva-stage-shell" id="desStageShell">
                 <canvas id="desFrontCanvas" class="preview-canvas"></canvas>
                 <canvas id="desCanvasOverlay" class="canva-overlay-canvas"></canvas>
               </div>
             </div>
-            <div class="preview-card-box">
-              <span>Back Preview (300 DPI)</span>
+            <div class="preview-card-box" id="stageBackBox">
+              <span>Back (300 DPI)</span>
               <canvas id="desBackCanvas" class="preview-canvas"></canvas>
             </div>
           </div>
+
+          <!-- Floating Context Micro-Bar for Selected Canvas Element -->
+          <div id="canvaContextBar" class="canva-context-bar hidden">
+            <span class="canva-ctx-label" id="canvaCtxLabel">Photo Selected</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="ctxShrinkBtn" title="Smaller">A−</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="ctxGrowBtn" title="Larger">A+</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="ctxCenterBtn" title="Center Horizontally">⬌ Center</button>
+            <button type="button" class="btn btn-primary btn-sm hidden" id="ctxPhotoBtn">📸 Photo</button>
+            <button type="button" class="btn btn-primary btn-sm hidden" id="ctxEditTextBtn">✏️ Edit</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="ctxMoveKeyBtn" aria-label="Selected item drag handle. Use arrow keys to move.">✥ Keys</button>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="ctxDeleteBtn">🗑️</button>
+          </div>
+
+          <div id="studioDragLive" class="visually-hidden" aria-live="polite"></div>
         </div>
       </div>
     </section>
@@ -1641,11 +1731,11 @@
   <div id="toast" class="toast"></div>
 
   <script src="/static/js/qrcode.js"></script>
-  <script src="/static/js/templates.js?v=27"></script>
-  <script src="/static/js/card-renderer.js?v=27"></script>
-  <script src="/static/js/pdf-builder.js?v=27"></script>
-  <script src="/static/js/validators.js?v=27"></script>
-  <script src="/static/js/i18n.js?v=27"></script>
-  <script src="/static/js/app.js?v=27"></script>
+  <script src="/static/js/templates.js?v=28"></script>
+  <script src="/static/js/card-renderer.js?v=28"></script>
+  <script src="/static/js/pdf-builder.js?v=28"></script>
+  <script src="/static/js/validators.js?v=28"></script>
+  <script src="/static/js/i18n.js?v=28"></script>
+  <script src="/static/js/app.js?v=28"></script>
 </body>
 </html>

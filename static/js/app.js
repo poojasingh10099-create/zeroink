@@ -2339,6 +2339,106 @@
   let pendingHomeTemplate = null;
   let currentWorkspaceScrollId = 0;
 
+  let studioMode = "fill"; // "fill" | "design"
+  let stageViewMode = window.innerWidth >= 860 ? "both" : "front";
+  let selectedCtx = null; // "photo" | "text" | "layer" | null
+  let activeLayerId = null;
+
+  const studioCardDraft = { card_code: "", full_name: "", fields: {} };
+  const studioUndoStack = [];
+  const studioRedoStack = [];
+  let isRestoringHistory = false;
+
+  function updateUndoRedoButtons() {
+    if ($("btnStudioUndo")) $("btnStudioUndo").disabled = studioUndoStack.length === 0;
+    if ($("btnStudioRedo")) $("btnStudioRedo").disabled = studioRedoStack.length === 0;
+  }
+
+  function snapshotStudioState() {
+    if (!state.designerProject) return null;
+    return {
+      project: JSON.parse(JSON.stringify(state.designerProject)),
+      cardDraft: JSON.parse(JSON.stringify(studioCardDraft)),
+      photo: state.sampleDesignerPhoto || "",
+      activeLayerId,
+      selectedCtx,
+    };
+  }
+
+  function pushStudioHistory() {
+    if (isRestoringHistory || !state.designerProject) return;
+    const snap = snapshotStudioState();
+    if (!snap) return;
+    studioUndoStack.push(snap);
+    if (studioUndoStack.length > 40) studioUndoStack.shift();
+    studioRedoStack.length = 0;
+    updateUndoRedoButtons();
+  }
+
+  function applyStudioSnapshot(snap) {
+    if (!snap) return;
+    isRestoringHistory = true;
+    state.designerProject = JSON.parse(JSON.stringify(snap.project));
+    studioCardDraft.card_code = snap.cardDraft.card_code || "";
+    studioCardDraft.full_name = snap.cardDraft.full_name || "";
+    studioCardDraft.fields = JSON.parse(JSON.stringify(snap.cardDraft.fields || {}));
+    state.sampleDesignerPhoto = snap.photo || "";
+    activeLayerId = snap.activeLayerId || null;
+    selectedCtx = snap.selectedCtx || null;
+
+    loadDesignerFormFromState(state.designerProject);
+    renderDesignerFieldsList();
+    renderStudioFillFields();
+    renderDesignerPreview();
+    isRestoringHistory = false;
+  }
+
+  function studioUndo() {
+    if (!studioUndoStack.length) return toast("Nothing to undo");
+    const cur = snapshotStudioState();
+    if (cur) studioRedoStack.push(cur);
+    const prev = studioUndoStack.pop();
+    applyStudioSnapshot(prev);
+    updateUndoRedoButtons();
+    toast("Undone (Ctrl+Z)");
+  }
+
+  function studioRedo() {
+    if (!studioRedoStack.length) return toast("Nothing to redo");
+    const cur = snapshotStudioState();
+    if (cur) studioUndoStack.push(cur);
+    const next = studioRedoStack.pop();
+    applyStudioSnapshot(next);
+    updateUndoRedoButtons();
+    toast("Redone");
+  }
+
+  function setGalleryCollapsed(collapsed) {
+    const box = $("tplGallerySection");
+    const btn = $("btnToggleTplGallery");
+    if (!box) return;
+    box.classList.toggle("collapsed", collapsed);
+    if (btn) btn.textContent = collapsed ? "Browse 32+ Templates ▾" : "Hide Gallery ▴";
+  }
+
+  function switchStudioMode(mode) {
+    studioMode = mode;
+    $("studioModeSwitch")?.querySelectorAll(".studio-mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.smode === mode);
+    });
+    $("studioFillModePane")?.classList.toggle("hidden", mode !== "fill");
+    $("studioDesignModePane")?.classList.toggle("hidden", mode !== "design");
+  }
+
+  function setStageViewMode(mode) {
+    stageViewMode = mode;
+    $("stageSidePills")?.querySelectorAll(".stage-side-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.stageview === mode);
+    });
+    $("stageFrontBox")?.classList.toggle("hidden", mode === "back");
+    $("stageBackBox")?.classList.toggle("hidden", mode === "front");
+  }
+
   function scrollIntoViewAsync(element, options) {
     const result = element.scrollIntoView(options);
     if (result instanceof Promise) return result;
@@ -2364,7 +2464,7 @@
     const anchor = $("designerWorkspaceAnchor");
     const stage = $("designerPreviewStage");
     if ($("selectedTplName") && tplName) {
-      $("selectedTplName").textContent = `Selected: ${tplName} — Drag or customize below`;
+      $("selectedTplName").textContent = tplName;
     }
     if (!anchor) return;
     const scrollId = ++currentWorkspaceScrollId;
@@ -2381,6 +2481,8 @@
     if (!state.projects.length) return;
     const pid = $("designerProjectSelect").value || state.projects[0].id;
     $("designerProjectSelect").value = pid;
+    setStageViewMode(stageViewMode);
+    switchStudioMode(studioMode);
     renderTemplateGallery();
     loadDesignerProject(pid).then(() => {
       if (pendingHomeTemplate) {
@@ -2502,6 +2604,7 @@
 
   function applyCustomUploadedTemplate(ct) {
     if (!state.designerProject) return;
+    pushStudioHistory();
     activeGalleryTplId = ct.id;
     const p = state.designerProject;
     p.orientation = ct.orientation || "portrait";
@@ -2513,15 +2616,19 @@
     p.font_family = ct.font_family || p.font_family;
     p.text_color = ct.text_color || p.text_color;
     p.accent_color = ct.accent_color || p.accent_color;
+    setGalleryCollapsed(true);
+    switchStudioMode("fill");
     loadDesignerFormFromState(p);
+    renderStudioFillFields();
     renderTemplateGallery();
     renderDesignerPreview();
     scrollToDesignerWorkspace(ct.name);
-    toast(`Opened "${ct.name}" in Studio!`);
+    toast(`Selected "${ct.name}" — fill details or customize!`);
   }
 
   function applyGalleryTemplate(tpl) {
     if (!state.designerProject) return;
+    pushStudioHistory();
     activeGalleryTplId = tpl.id;
     const p = state.designerProject;
     p.use_custom_bg = false;
@@ -2545,11 +2652,14 @@
       custom_pos_active: false,
     };
 
+    setGalleryCollapsed(true);
+    switchStudioMode("fill");
     loadDesignerFormFromState(p);
+    renderStudioFillFields();
     renderTemplateGallery();
     renderDesignerPreview();
     scrollToDesignerWorkspace(tpl.name);
-    toast(`Opened "${tpl.name}" in Studio!`);
+    toast(`Selected "${tpl.name}" — fill details or drag elements!`);
   }
 
   function syncDesignerAssetThumbs() {
@@ -2569,11 +2679,14 @@
       $("desSignThumb").removeAttribute("src");
       $("btnClearSign").classList.add("hidden");
     }
+    const EMPTY_PHOTO_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 96'%3E%3Crect width='80' height='96' fill='%23e2e8f0'/%3E%3Ccircle cx='40' cy='34' r='16' fill='%2394a3b8'/%3E%3Cpath d='M16 84c2-16 14-24 24-24s22 8 24 24' fill='%2394a3b8'/%3E%3C/svg%3E";
     if (state.sampleDesignerPhoto) {
       $("desPhotoThumb").src = state.sampleDesignerPhoto;
+      if ($("studioFillPhotoThumb")) $("studioFillPhotoThumb").src = state.sampleDesignerPhoto;
       $("btnClearSamplePhoto").classList.remove("hidden");
     } else {
       $("desPhotoThumb").removeAttribute("src");
+      if ($("studioFillPhotoThumb")) $("studioFillPhotoThumb").src = EMPTY_PHOTO_SVG;
       $("btnClearSamplePhoto").classList.add("hidden");
     }
     if (p.custom_front_bg) {
@@ -2592,7 +2705,36 @@
     }
   }
 
-  let activeLayerId = null;
+  function renderStudioFillFields() {
+    const p = state.designerProject;
+    const container = $("studioDynamicFields");
+    if (!p || !container) return;
+    if ($("fillCardCode")) $("fillCardCode").value = studioCardDraft.card_code || "";
+    if ($("fillCardName")) $("fillCardName").value = studioCardDraft.full_name || "";
+    if ($("fillOrgNameQuick")) $("fillOrgNameQuick").value = p.org_name || "";
+    if ($("fillOrgSubQuick")) $("fillOrgSubQuick").value = p.org_subtitle || "";
+
+    container.innerHTML = "";
+    const seen = new Set();
+    [...(p.fields || []), ...(p.back_fields || [])].forEach((f) => {
+      if (seen.has(f.key)) return;
+      seen.add(f.key);
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      const lbl = document.createElement("label");
+      lbl.textContent = f.label;
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.placeholder = `Enter ${f.label}`;
+      inp.value = studioCardDraft.fields[f.key] || "";
+      inp.addEventListener("input", () => {
+        studioCardDraft.fields[f.key] = inp.value;
+        renderDesignerPreview();
+      });
+      wrap.append(lbl, inp);
+      container.appendChild(wrap);
+    });
+  }
 
   function loadDesignerFormFromState(p) {
     $("desOrgName").value = p.org_name || "";
@@ -2657,8 +2799,12 @@
     const data = await api(`/api/projects/${encodeURIComponent(pid)}`);
     const p = JSON.parse(JSON.stringify(data.project));
     state.designerProject = p;
+    studioUndoStack.length = 0;
+    studioRedoStack.length = 0;
+    updateUndoRedoButtons();
     loadDesignerFormFromState(p);
     renderDesignerFieldsList();
+    renderStudioFillFields();
     renderDesignerPreview();
   }
 
@@ -3035,30 +3181,44 @@
     toast("Saved to My Templates Library!");
   });
 
+  function buildLiveStudioCard() {
+    const p = state.designerProject || {};
+    const hasCustomData = Boolean(
+      (studioCardDraft.card_code && studioCardDraft.card_code.trim()) ||
+      (studioCardDraft.full_name && studioCardDraft.full_name.trim()) ||
+      Object.values(studioCardDraft.fields || {}).some((v) => v && String(v).trim())
+    );
+    const mergedFields = {};
+    (p.fields || []).forEach((f) => {
+      const val = studioCardDraft.fields && studioCardDraft.fields[f.key];
+      mergedFields[f.key] = val && String(val).trim() ? val.trim() : hasCustomData ? "" : `Sample ${f.label}`;
+    });
+    (p.back_fields || []).forEach((f) => {
+      const val = studioCardDraft.fields && studioCardDraft.fields[f.key];
+      mergedFields[f.key] = val && String(val).trim() ? val.trim() : hasCustomData ? "" : `Sample ${f.label}`;
+    });
+    return {
+      id: "studio_preview",
+      card_code: (studioCardDraft.card_code || "").trim() || (hasCustomData ? "" : "ID-2026-01"),
+      full_name: (studioCardDraft.full_name || "").trim() || (hasCustomData ? "YOUR NAME" : "AARAV SHARMA"),
+      fields: mergedFields,
+      photo_data: state.sampleDesignerPhoto || "",
+    };
+  }
+
   async function renderDesignerPreview() {
     const p = state.designerProject;
     if (!p) return;
-    const sampleFields = {};
-    (p.fields || []).forEach((f) => {
-      sampleFields[f.key] = `Sample ${f.label}`;
-    });
-    (p.back_fields || []).forEach((f) => {
-      sampleFields[f.key] = `Sample ${f.label}`;
-    });
-    const sampleCard = {
-      card_code: "ID-2026-01",
-      full_name: "AARAV SHARMA",
-      fields: sampleFields,
-      photo_data: state.sampleDesignerPhoto || "",
-    };
+    const liveCard = buildLiveStudioCard();
     await Promise.all([
-      window.CardRenderer.renderCardFace($("desFrontCanvas"), p, sampleCard, "front", 0.5),
-      window.CardRenderer.renderCardFace($("desBackCanvas"), p, sampleCard, "back", 0.5),
+      window.CardRenderer.renderCardFace($("desFrontCanvas"), p, liveCard, "front", 0.5),
+      window.CardRenderer.renderCardFace($("desBackCanvas"), p, liveCard, "back", 0.5),
     ]);
     drawCanvaSelectionOverlay();
+    syncContextBarUi();
   }
 
-  async function saveActiveTemplateDesign() {
+  async function saveActiveTemplateDesign(silent = false) {
     if (!state.designerProject) return;
     syncDesignerInputs();
     const res = await api(`/api/projects/${encodeURIComponent(state.designerProject.id)}`, {
@@ -3067,13 +3227,140 @@
     });
     state.designerProject = res.project;
     await loadProjects();
-    toast("Card Design Saved!");
+    if (!silent) toast("Card Design Saved!");
   }
 
-  $("btnSaveTemplate").addEventListener("click", saveActiveTemplateDesign);
-  $("btnSaveTemplateTop")?.addEventListener("click", saveActiveTemplateDesign);
+  $("btnSaveTemplate").addEventListener("click", () => saveActiveTemplateDesign(false));
+  $("btnSaveTemplateTop")?.addEventListener("click", () => saveActiveTemplateDesign(false));
+  $("btnStudioUndo")?.addEventListener("click", studioUndo);
+  $("btnStudioRedo")?.addEventListener("click", studioRedo);
+
+  $("btnToggleTplGallery")?.addEventListener("click", () => {
+    const box = $("tplGallerySection");
+    if (!box) return;
+    setGalleryCollapsed(!box.classList.contains("collapsed"));
+  });
+
   $("btnJumpToTemplates")?.addEventListener("click", () => {
+    setGalleryCollapsed(false);
     $("tplGallerySection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  $("studioModeSwitch")?.querySelectorAll(".studio-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchStudioMode(btn.dataset.smode));
+  });
+  $("btnFillOpenCustomize")?.addEventListener("click", () => switchStudioMode("design"));
+
+  $("stageSidePills")?.querySelectorAll(".stage-side-pill").forEach((btn) => {
+    btn.addEventListener("click", () => setStageViewMode(btn.dataset.stageview));
+  });
+
+  // ---- STUDIO FILL CARD DATA BINDINGS & SAVE / PRINT ----
+  $("fillCardCode")?.addEventListener("input", () => {
+    studioCardDraft.card_code = $("fillCardCode").value;
+    renderDesignerPreview();
+  });
+  $("fillCardName")?.addEventListener("input", () => {
+    studioCardDraft.full_name = $("fillCardName").value;
+    renderDesignerPreview();
+  });
+  $("fillOrgNameQuick")?.addEventListener("input", () => {
+    $("desOrgName").value = $("fillOrgNameQuick").value;
+    syncDesignerInputs(false);
+    renderDesignerPreview();
+  });
+  $("fillOrgSubQuick")?.addEventListener("input", () => {
+    $("desOrgSub").value = $("fillOrgSubQuick").value;
+    syncDesignerInputs(false);
+    renderDesignerPreview();
+  });
+  $("fillLogoQuickInput")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file || !state.designerProject) return;
+    pushStudioHistory();
+    const r = new FileReader();
+    r.onload = () => {
+      state.designerProject.logo_data = r.result;
+      syncDesignerAssetThumbs();
+      renderDesignerPreview();
+      toast("Organization Logo added!");
+    };
+    r.readAsDataURL(file);
+    e.target.value = "";
+  });
+
+  $("btnStudioCam")?.addEventListener("click", () => openLiveCamera("designer"));
+  $("studioFillPhotoInput")?.addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (f) {
+      pushStudioHistory();
+      openCropperFromFile(f, "designer");
+    }
+    e.target.value = "";
+  });
+  $("btnStudioRecrop")?.addEventListener("click", () => {
+    if (!state.sampleDesignerPhoto) return toast("Upload or click a photo first!");
+    pushStudioHistory();
+    openCropperFromDataUrl(state.sampleDesignerPhoto, "designer");
+  });
+
+  async function saveFilledStudioCardToOrder() {
+    if (!state.designerProject) return;
+    const name = (studioCardDraft.full_name || "").trim();
+    if (!name) {
+      toast("Please enter Full Name first!");
+      $("fillCardName")?.focus();
+      return;
+    }
+    await saveActiveTemplateDesign(true);
+    const fields = {};
+    Object.entries(studioCardDraft.fields || {}).forEach(([k, v]) => {
+      if (v && String(v).trim()) fields[k] = String(v).trim();
+    });
+    const res = await api(`/api/projects/${encodeURIComponent(state.designerProject.id)}/cards`, {
+      method: "POST",
+      body: JSON.stringify({
+        card_code: (studioCardDraft.card_code || "").trim(),
+        full_name: name,
+        fields,
+        photo_data: state.sampleDesignerPhoto || "",
+        status: "approved",
+        source: "studio",
+      }),
+    });
+    await loadProjects();
+    toast(`✅ Saved "${res.card.full_name}" into "${state.designerProject.name}"!`);
+    return res.card;
+  }
+
+  $("btnStudioSaveCard")?.addEventListener("click", saveFilledStudioCardToOrder);
+
+  async function exportCurrentStudioCard() {
+    if (!state.designerProject) return;
+    await saveActiveTemplateDesign(true);
+    const card = buildLiveStudioCard();
+    openExportDialog(state.designerProject, [card]);
+  }
+  $("btnStudioExportThisCard")?.addEventListener("click", exportCurrentStudioCard);
+  $("btnStudioExportCard")?.addEventListener("click", exportCurrentStudioCard);
+
+  // Global Studio Undo/Redo keyboard shortcuts (Ctrl+Z / Cmd+Z / Ctrl+Y)
+  document.addEventListener("keydown", (e) => {
+    if (!$("tab-designer")?.classList.contains("active")) return;
+    const isMod = e.metaKey || e.ctrlKey;
+    if (!isMod) return;
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    const inText = tag === "INPUT" || tag === "TEXTAREA";
+    if (inText && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox" && document.activeElement.type !== "color") {
+      return;
+    }
+    if (e.key.toLowerCase() === "z" && !e.shiftKey) {
+      e.preventDefault();
+      studioUndo();
+    } else if (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey)) {
+      e.preventDefault();
+      studioRedo();
+    }
   });
 
   // ---- CANVA STUDIO DOCK, CARD SIZES, ALIGNMENT & LAYERS ----
@@ -3091,6 +3378,7 @@
   });
 
   $("desCardSize")?.addEventListener("change", () => {
+    pushStudioHistory();
     const k = $("desCardSize").value;
     $("customCardSizeBox").classList.toggle("hidden", k !== "custom");
     const preset = window.CardRenderer.CARD_SIZE_PRESETS[k];
@@ -3106,7 +3394,9 @@
   document.querySelectorAll("[data-palign]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (!state.designerProject) return;
+      pushStudioHistory();
       $("layPhotoX").value = btn.dataset.palign;
+      selectedCtx = "photo";
       syncDesignerInputs(true);
       renderDesignerPreview();
     });
@@ -3115,6 +3405,7 @@
   document.querySelectorAll("[data-talign]").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (!state.designerProject) return;
+      pushStudioHistory();
       const align = btn.dataset.talign;
       const lay = state.designerProject.custom_layout || {};
       lay.text_align = align;
@@ -3124,6 +3415,7 @@
       lay.text_x = defX;
       $("layTextX").value = defX;
       state.designerProject.custom_layout = lay;
+      selectedCtx = "text";
       loadDesignerFormFromState(state.designerProject);
       renderDesignerPreview();
     });
@@ -3131,6 +3423,7 @@
 
   $("btnResetFreeformLayout")?.addEventListener("click", () => {
     if (!state.designerProject) return;
+    pushStudioHistory();
     const lay = state.designerProject.custom_layout || {};
     lay.custom_pos_active = false;
     delete lay.photo_x;
@@ -3155,11 +3448,13 @@
   }
 
   function addCanvaLayer(layer) {
+    pushStudioHistory();
     const layers = ensureLayersArray();
     const id = "lyr_" + Math.random().toString(36).slice(2, 8);
     const full = { id, x: 50, y: 50, w: 26, h: 16, rotation: 0, opacity: 0.92, side: "front", behind: false, ...layer };
     layers.push(full);
     activeLayerId = id;
+    selectedCtx = "layer";
     renderCanvaLayersUi();
     renderDesignerPreview();
     return full;
@@ -3357,6 +3652,7 @@
     const layers = ensureLayersArray();
     const idx = layers.findIndex((l) => l.id === activeLayerId);
     if (idx >= 0 && idx < layers.length - 1) {
+      pushStudioHistory();
       const [item] = layers.splice(idx, 1);
       layers.push(item);
       renderCanvaLayersUi();
@@ -3368,15 +3664,72 @@
     const layers = ensureLayersArray();
     const idx = layers.findIndex((l) => l.id === activeLayerId);
     if (idx >= 0) {
+      pushStudioHistory();
       layers.splice(idx, 1);
       activeLayerId = null;
+      selectedCtx = null;
       renderCanvaLayersUi();
       renderDesignerPreview();
     }
   });
 
-  // ---- DIRECT INTERACTIVE CANVAS DRAGGING (PHOTO, NAME/TEXT, OR CANVA LAYER) ----
-  let canvaDrag = null; // { target: 'photo' | 'text' | 'layer', layerId?: string, startX, startY, origX, origY }
+  // ---- DIRECT INTERACTIVE CANVAS DRAGGING + CORNER RESIZING + SNAP GUIDES ----
+  let canvaDrag = null; // { target, mode: 'move'|'resize', layerId?, startX, startY, origX, origY, origSize, origW, origH, snapX, snapY, moved }
+  let lastTapTime = 0;
+  let lastTapTarget = null;
+
+  function announceStudioDrag(msg) {
+    const el = $("studioDragLive");
+    if (!el || !msg) return;
+    el.textContent = msg;
+    setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 1100);
+  }
+
+  function getSelectedBoxPct() {
+    const p = state.designerProject;
+    if (!p) return null;
+    const lay = p.custom_layout || {};
+    if (selectedCtx === "layer") {
+      const l = getActiveLayer();
+      if (!l || (l.side || "front") !== "front") return null;
+      return { cx: Number(l.x ?? 50), cy: Number(l.y ?? 50), w: Math.max(8, Number(l.w ?? 25)), h: Math.max(7, Number(l.h ?? 16)) };
+    }
+    const defLay = window.CardRenderer.getDefaultLayout(p);
+    const useCustom = lay.custom_pos_active || p.use_custom_bg;
+    if (selectedCtx === "photo") {
+      const px = useCustom ? Number(lay.photo_x ?? defLay.photo_x) : defLay.photo_x;
+      const py = useCustom ? Number(lay.photo_y ?? defLay.photo_y) : defLay.photo_y;
+      const pSize = Number(lay.photo_size ?? defLay.photo_size);
+      const dims = window.CardRenderer.getCardDims(p);
+      const isSq = p.photo_shape === "circle" || p.photo_shape === "hexagon";
+      const wPx = (pSize / 100) * dims.w;
+      const hPx = isSq ? wPx : wPx * 1.21;
+      const hPct = (hPx / dims.h) * 100;
+      return { cx: px, cy: py + hPct / 2, w: pSize, h: hPct };
+    }
+    if (selectedCtx === "text") {
+      const tx = useCustom ? Number(lay.text_x ?? defLay.text_x) : defLay.text_x;
+      const ty = useCustom ? Number(lay.text_y ?? defLay.text_y) : defLay.text_y;
+      return { cx: tx, cy: ty + 9, w: 66, h: 24 };
+    }
+    return null;
+  }
+
+  function syncContextBarUi() {
+    const bar = $("canvaContextBar");
+    if (!bar) return;
+    if (!selectedCtx || !state.designerProject) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    const isLayer = selectedCtx === "layer" && Boolean(getActiveLayer());
+    $("canvaCtxLabel").textContent =
+      selectedCtx === "photo" ? "Photo Selected" : selectedCtx === "text" ? "Text Block Selected" : `Layer: ${getActiveLayer()?.shape || getActiveLayer()?.type || "Item"}`;
+    $("ctxPhotoBtn")?.classList.toggle("hidden", selectedCtx !== "photo");
+    $("ctxEditTextBtn")?.classList.toggle("hidden", selectedCtx !== "text" && !(isLayer && getActiveLayer()?.type === "text"));
+    $("ctxDeleteBtn")?.classList.toggle("hidden", !isLayer);
+  }
 
   function drawCanvaSelectionOverlay() {
     const front = $("desFrontCanvas");
@@ -3388,29 +3741,144 @@
     const octx = ov.getContext("2d");
     octx.clearRect(0, 0, ov.width, ov.height);
 
-    const active = getActiveLayer();
-    if (!active || (active.side || "front") !== "front") return;
-    const x = (Number(active.x ?? 50) / 100) * ov.width;
-    const y = (Number(active.y ?? 50) / 100) * ov.height;
-    const w = (Number(active.w ?? 25) / 100) * ov.width;
-    const h = (Number(active.h ?? 16) / 100) * ov.height;
+    // Canva center snap guides while actively dragging
+    if (canvaDrag && canvaDrag.snapX) {
+      octx.save();
+      octx.strokeStyle = "#ec4899";
+      octx.lineWidth = 1.5;
+      octx.setLineDash([4, 4]);
+      octx.beginPath();
+      octx.moveTo(ov.width / 2, 0);
+      octx.lineTo(ov.width / 2, ov.height);
+      octx.stroke();
+      octx.restore();
+    }
+    if (canvaDrag && canvaDrag.snapY) {
+      octx.save();
+      octx.strokeStyle = "#ec4899";
+      octx.lineWidth = 1.5;
+      octx.setLineDash([4, 4]);
+      octx.beginPath();
+      octx.moveTo(0, ov.height / 2);
+      octx.lineTo(ov.width, ov.height / 2);
+      octx.stroke();
+      octx.restore();
+    }
+
+    const box = getSelectedBoxPct();
+    if (!box) return;
+    const x = (box.cx / 100) * ov.width;
+    const y = (box.cy / 100) * ov.height;
+    const w = (box.w / 100) * ov.width;
+    const h = (box.h / 100) * ov.height;
     octx.save();
     octx.strokeStyle = "#2563eb";
     octx.lineWidth = 2;
-    octx.setLineDash([5, 4]);
     octx.strokeRect(x - w / 2, y - h / 2, w, h);
-    octx.setLineDash([]);
-    octx.fillStyle = "#2563eb";
     [[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x - w / 2, y + h / 2], [x + w / 2, y + h / 2]].forEach(([cx, cy]) => {
       octx.beginPath();
-      octx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      octx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      octx.fillStyle = "#ffffff";
       octx.fill();
+      octx.lineWidth = 2;
+      octx.strokeStyle = "#2563eb";
+      octx.stroke();
     });
     octx.restore();
   }
 
+  function resizeSelectedTarget(delta) {
+    if (!state.designerProject || !selectedCtx) return;
+    pushStudioHistory();
+    if (selectedCtx === "photo") {
+      const cur = Number($("layPhotoSize").value) || 36;
+      $("layPhotoSize").value = Math.max(15, Math.min(62, cur + delta * 3));
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "text") {
+      const scales = ["0.88", "1", "1.15", "1.28"];
+      const idx = Math.max(0, scales.indexOf(String($("desFontScale").value || "1")));
+      $("desFontScale").value = scales[Math.max(0, Math.min(scales.length - 1, idx + (delta > 0 ? 1 : -1)))];
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "layer") {
+      const l = getActiveLayer();
+      if (!l) return;
+      l.w = Math.max(6, Math.min(100, Math.round((l.w || 24) + delta * 4)));
+      l.h = Math.max(5, Math.min(100, Math.round((l.h || 16) + delta * 3)));
+      if (l.type === "text") l.fontSize = Math.max(14, Math.min(96, Math.round((l.fontSize || 28) + delta * 3)));
+      syncDesignerInputs(false);
+      renderCanvaLayersUi();
+    }
+    renderDesignerPreview();
+  }
+
+  $("ctxShrinkBtn")?.addEventListener("click", () => resizeSelectedTarget(-1));
+  $("ctxGrowBtn")?.addEventListener("click", () => resizeSelectedTarget(1));
+  $("ctxCenterBtn")?.addEventListener("click", () => {
+    if (!state.designerProject || !selectedCtx) return;
+    pushStudioHistory();
+    if (selectedCtx === "photo") {
+      $("layPhotoX").value = 50;
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "text") {
+      const lay = state.designerProject.custom_layout || {};
+      lay.text_align = "center";
+      lay.text_x = 50;
+      $("layTextX").value = 50;
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "layer") {
+      const l = getActiveLayer();
+      if (l) {
+        l.x = 50;
+        renderCanvaLayersUi();
+      }
+    }
+    announceStudioDrag(`${selectedCtx} centered`);
+    renderDesignerPreview();
+  });
+  $("ctxPhotoBtn")?.addEventListener("click", () => openLiveCamera("designer"));
+  $("ctxEditTextBtn")?.addEventListener("click", () => {
+    const l = getActiveLayer();
+    if (selectedCtx === "layer" && l && l.type === "text") {
+      switchStudioMode("design");
+      switchCanvaPane("elements");
+      $("layerTextVal")?.focus();
+    } else {
+      switchStudioMode("fill");
+      $("fillCardName")?.focus();
+    }
+  });
+  $("ctxDeleteBtn")?.addEventListener("click", () => $("btnLayerDelete")?.click());
+
+  $("ctxMoveKeyBtn")?.addEventListener("keydown", (e) => {
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) || !state.designerProject || !selectedCtx) return;
+    e.preventDefault();
+    pushStudioHistory();
+    const step = e.shiftKey ? 5 : 2;
+    const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+    const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(n)));
+    if (selectedCtx === "photo") {
+      $("layPhotoX").value = clamp(Number($("layPhotoX").value) + dx, 10, 90);
+      $("layPhotoY").value = clamp(Number($("layPhotoY").value) + dy, 5, 72);
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "text") {
+      $("layTextX").value = clamp(Number($("layTextX").value) + dx, 6, 94);
+      $("layTextY").value = clamp(Number($("layTextY").value) + dy, 14, 86);
+      syncDesignerInputs(true);
+    } else if (selectedCtx === "layer") {
+      const l = getActiveLayer();
+      if (l) {
+        l.x = clamp((l.x ?? 50) + dx, 4, 96);
+        l.y = clamp((l.y ?? 50) + dy, 4, 96);
+        renderCanvaLayersUi();
+      }
+    }
+    announceStudioDrag(`Moved ${selectedCtx}`);
+    renderDesignerPreview();
+  });
+
   $("desStageShell")?.addEventListener("pointerdown", (e) => {
-    if (brushActive || !state.designerProject) return;
+    if (brushActive || !state.designerProject || e.button !== 0) return;
     const cvs = $("desFrontCanvas");
     const rect = cvs.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 100;
@@ -3418,6 +3886,36 @@
     const p = state.designerProject;
     const lay = p.custom_layout || {};
     const layers = Array.isArray(lay.layers) ? lay.layers : [];
+
+    // Check corner resize handles of currently selected item first
+    const curBox = getSelectedBoxPct();
+    if (curBox && selectedCtx) {
+      const corners = [
+        [curBox.cx - curBox.w / 2, curBox.cy - curBox.h / 2],
+        [curBox.cx + curBox.w / 2, curBox.cy - curBox.h / 2],
+        [curBox.cx - curBox.w / 2, curBox.cy + curBox.h / 2],
+        [curBox.cx + curBox.w / 2, curBox.cy + curBox.h / 2],
+      ];
+      if (corners.some(([kx, ky]) => Math.hypot(xPct - kx, yPct - ky) <= 7.5)) {
+        const l = getActiveLayer();
+        pushStudioHistory();
+        canvaDrag = {
+          target: selectedCtx,
+          mode: "resize",
+          layerId: l ? l.id : null,
+          startX: xPct,
+          startY: yPct,
+          origSize: Number($("layPhotoSize").value) || 36,
+          origScale: Number($("desFontScale").value) || 1,
+          origW: l ? Number(l.w || 26) : 26,
+          origH: l ? Number(l.h || 16) : 16,
+          origFontSize: l ? Number(l.fontSize || 28) : 28,
+          moved: false,
+        };
+        $("desStageShell").setPointerCapture(e.pointerId);
+        return;
+      }
+    }
 
     // 1. Check Canva layers from top to bottom
     for (let i = layers.length - 1; i >= 0; i--) {
@@ -3427,10 +3925,12 @@
       const hh = Math.max(7, (l.h || 14) / 2);
       if (Math.abs(xPct - (l.x ?? 50)) <= hw && Math.abs(yPct - (l.y ?? 50)) <= hh) {
         activeLayerId = l.id;
-        canvaDrag = { target: "layer", layerId: l.id, startX: xPct, startY: yPct, origX: l.x ?? 50, origY: l.y ?? 50 };
-        switchCanvaPane("elements");
+        selectedCtx = "layer";
+        pushStudioHistory();
+        canvaDrag = { target: "layer", mode: "move", layerId: l.id, startX: xPct, startY: yPct, origX: l.x ?? 50, origY: l.y ?? 50, moved: false };
         renderCanvaLayersUi();
         drawCanvaSelectionOverlay();
+        syncContextBarUi();
         $("desStageShell").setPointerCapture(e.pointerId);
         return;
       }
@@ -3442,56 +3942,122 @@
     const py = lay.custom_pos_active || p.use_custom_bg ? Number(lay.photo_y ?? defLay.photo_y) : defLay.photo_y;
     const pSize = Number(lay.photo_size ?? defLay.photo_size);
     if (Math.abs(xPct - px) <= Math.max(16, pSize * 0.65) && yPct >= py - 6 && yPct <= py + pSize * 0.95) {
+      const now = Date.now();
+      const isDoubleTap = now - lastTapTime < 350 && lastTapTarget === "photo";
+      lastTapTime = now;
+      lastTapTarget = "photo";
       activeLayerId = null;
-      canvaDrag = { target: "photo", startX: xPct, startY: yPct, origX: px, origY: py };
-      switchCanvaPane("layout");
+      selectedCtx = "photo";
+      if (isDoubleTap) {
+        openLiveCamera("designer");
+        return;
+      }
+      pushStudioHistory();
+      canvaDrag = { target: "photo", mode: "move", startX: xPct, startY: yPct, origX: px, origY: py, moved: false };
+      drawCanvaSelectionOverlay();
+      syncContextBarUi();
       $("desStageShell").setPointerCapture(e.pointerId);
       return;
     }
 
-    // 3. Otherwise drag Name & Details Text block
+    // 3. Name & Details Text block
     const tx = lay.custom_pos_active || p.use_custom_bg ? Number(lay.text_x ?? defLay.text_x) : defLay.text_x;
     const ty = lay.custom_pos_active || p.use_custom_bg ? Number(lay.text_y ?? defLay.text_y) : defLay.text_y;
     if (yPct >= Math.max(18, ty - 12)) {
+      const now = Date.now();
+      const isDoubleTap = now - lastTapTime < 350 && lastTapTarget === "text";
+      lastTapTime = now;
+      lastTapTarget = "text";
       activeLayerId = null;
-      canvaDrag = { target: "text", startX: xPct, startY: yPct, origX: tx, origY: ty };
-      switchCanvaPane("layout");
+      selectedCtx = "text";
+      if (isDoubleTap) {
+        switchStudioMode("fill");
+        $("fillCardName")?.focus();
+        return;
+      }
+      pushStudioHistory();
+      canvaDrag = { target: "text", mode: "move", startX: xPct, startY: yPct, origX: tx, origY: ty, moved: false };
+      drawCanvaSelectionOverlay();
+      syncContextBarUi();
       $("desStageShell").setPointerCapture(e.pointerId);
     }
   });
 
   $("desStageShell")?.addEventListener("pointermove", (e) => {
-    if (!canvaDrag || !state.designerProject) return;
+    if (!canvaDrag || !state.designerProject || !$("desStageShell").hasPointerCapture(e.pointerId)) return;
     const cvs = $("desFrontCanvas");
     const rect = cvs.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 100;
     const yPct = ((e.clientY - rect.top) / rect.height) * 100;
     const dx = xPct - canvaDrag.startX;
     const dy = yPct - canvaDrag.startY;
+    if (!canvaDrag.moved && Math.hypot(dx, dy) < 1.2) return;
+    canvaDrag.moved = true;
+    $("desStageShell").classList.add("dragging");
+
     const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(n)));
+    if (canvaDrag.mode === "resize") {
+      const delta = (dx + dy) * 0.45;
+      if (canvaDrag.target === "photo") {
+        $("layPhotoSize").value = clamp(canvaDrag.origSize + delta, 15, 62);
+        syncDesignerInputs(true);
+      } else if (canvaDrag.target === "text") {
+        const scales = ["0.88", "1", "1.15", "1.28"];
+        const stepShift = Math.round(delta / 8);
+        const origIdx = Math.max(0, scales.indexOf(String(canvaDrag.origScale)));
+        $("desFontScale").value = scales[Math.max(0, Math.min(scales.length - 1, origIdx + stepShift))];
+        syncDesignerInputs(true);
+      } else if (canvaDrag.target === "layer") {
+        const l = getActiveLayer();
+        if (l) {
+          l.w = clamp(canvaDrag.origW + delta * 1.1, 6, 100);
+          l.h = clamp(canvaDrag.origH + delta * 0.9, 5, 100);
+          if (l.type === "text") l.fontSize = clamp(canvaDrag.origFontSize + delta * 0.8, 14, 96);
+          $("layerWRange").value = l.w;
+          $("layerHRange").value = l.h;
+        }
+      }
+      renderDesignerPreview();
+      return;
+    }
+
+    let nextX = clamp(canvaDrag.origX + dx, 4, 96);
+    let nextY = clamp(canvaDrag.origY + dy, 4, 96);
+    canvaDrag.snapX = Math.abs(nextX - 50) <= 2;
+    canvaDrag.snapY = Math.abs(nextY - 50) <= 2;
+    if (canvaDrag.snapX) nextX = 50;
+    if (canvaDrag.snapY) nextY = 50;
 
     if (canvaDrag.target === "layer") {
       const l = getActiveLayer();
       if (!l) return;
-      l.x = clamp(canvaDrag.origX + dx, 4, 96);
-      l.y = clamp(canvaDrag.origY + dy, 4, 96);
+      l.x = nextX;
+      l.y = nextY;
       $("layerXRange").value = l.x;
       $("layerYRange").value = l.y;
     } else if (canvaDrag.target === "photo") {
-      $("layPhotoX").value = clamp(canvaDrag.origX + dx, 10, 90);
-      $("layPhotoY").value = clamp(canvaDrag.origY + dy, 5, 72);
+      $("layPhotoX").value = clamp(nextX, 10, 90);
+      $("layPhotoY").value = clamp(nextY, 5, 72);
       syncDesignerInputs(true);
     } else if (canvaDrag.target === "text") {
-      $("layTextX").value = clamp(canvaDrag.origX + dx, 6, 94);
-      $("layTextY").value = clamp(canvaDrag.origY + dy, 14, 86);
+      $("layTextX").value = clamp(nextX, 6, 94);
+      $("layTextY").value = clamp(nextY, 14, 86);
       syncDesignerInputs(true);
     }
     renderDesignerPreview();
   });
 
-  $("desStageShell")?.addEventListener("pointerup", () => {
+  function finishCanvaDrag() {
+    if (canvaDrag && canvaDrag.moved) {
+      announceStudioDrag(`${canvaDrag.target} ${canvaDrag.mode === "resize" ? "resized" : "moved"}`);
+    }
     canvaDrag = null;
-  });
+    $("desStageShell")?.classList.remove("dragging");
+    drawCanvaSelectionOverlay();
+  }
+
+  $("desStageShell")?.addEventListener("lostpointercapture", finishCanvaDrag);
+  $("desStageShell")?.addEventListener("pointerup", finishCanvaDrag);
 
   // ================= TAB 4: PRINT HUB =================
   function renderPrintHub() {

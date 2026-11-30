@@ -730,7 +730,7 @@
 
       drawPhotoWithFrame(ctx, photoImg, photoX, photoY, photoW, photoH, shape, accent, borderW);
 
-      const nameY = photoY + photoH + 38;
+      const nameY = photoY + photoH + 46;
       const fullName = (card.full_name || "FULL NAME").toUpperCase();
       const nameSize = fitText(ctx, fullName, W - 56, Math.round(36 * fontScale), "800", fontFamily);
       ctx.font = `800 ${nameSize}px ${fontFamily}`;
@@ -743,19 +743,19 @@
       if (card.card_code && lay.show_id_pill !== false) {
         const pillX = ctx.textAlign === "left" ? 42 : ctx.textAlign === "right" ? W - 312 : W / 2 - 135;
         ctx.save();
-        roundRectPath(ctx, pillX, nameY + 26, 270, 38, 10);
+        roundRectPath(ctx, pillX, nameY + 28, 270, 38, 10);
         ctx.fillStyle = hexToRgba(accent, isDarkCard ? 0.22 : 0.1);
         ctx.fill();
         ctx.fillStyle = accent;
         ctx.font = `700 ${Math.round(22 * fontScale)}px ${fontFamily}`;
         ctx.textAlign = "center";
-        ctx.fillText(`ID: ${card.card_code}`, pillX + 135, nameY + 45);
+        ctx.fillText(`ID: ${card.card_code}`, pillX + 135, nameY + 47);
         ctx.restore();
       }
 
       const fields = project.fields || [];
       const values = card.fields || {};
-      let y = nameY + (card.card_code && lay.show_id_pill !== false ? 88 : 44);
+      let y = nameY + (card.card_code && lay.show_id_pill !== false ? 90 : 46);
       const maxY = H - (lay.show_footer === false ? 30 : 122);
       const rowStep = Math.min(46, Math.floor((maxY - y) / Math.max(fields.length, 1)));
 

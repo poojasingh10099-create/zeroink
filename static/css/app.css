@@ -2089,22 +2089,198 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  background: linear-gradient(135deg, #eff6ff, #f5f3ff);
-  border: 1.5px solid #bfdbfe;
-  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
   padding: 10px 14px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  outline: none;
+}
+
+.selected-tpl-banner:focus,
+.selected-tpl-banner:focus-visible {
+  outline: none;
+  border-color: #cbd5e1;
 }
 
 .workspace-highlight {
-  animation: wsFlash 0.9s ease;
+  animation: wsFlash 0.8s ease;
 }
 @keyframes wsFlash {
-  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
-  45% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25); }
+  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.25); }
+  45% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14); }
   100% { box-shadow: none; }
+}
+
+.studio-cmd-left,
+.studio-cmd-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.studio-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: #eef2ff;
+  border: 1px solid #dbeafe;
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.studio-mode-btn {
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.studio-mode-btn.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+.studio-fill-photo-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.studio-fill-photo-bar img {
+  width: 66px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.studio-fill-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .studio-fill-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.studio-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stage-side-pills {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #cbd5e1;
+  padding: 3px;
+  border-radius: 999px;
+  gap: 2px;
+}
+
+.stage-side-pill {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.stage-side-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.canva-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 7px 10px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  width: 100%;
+  max-width: 520px;
+}
+
+.canva-ctx-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1e40af;
+  background: #eff6ff;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+#tab-designer .preview-stage {
+  background-color: #eef2f7;
+  background-image: radial-gradient(#cbd5e1 1.1px, transparent 1.1px);
+  background-size: 16px 16px;
+  border: 1px solid #d5dee9;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px auto 520px;
+}
+
+@supports not (content-visibility: auto) {
+  #tab-designer .preview-stage,
+  #tplGalleryGrid {
+    contain: layout style paint;
+  }
+}
+
+#tplGalleryGrid {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 360px auto 460px;
+}
+
+.tpl-gallery-box.collapsed #tplGalleryGrid,
+.tpl-gallery-box.collapsed #tplCategoryFilters {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Canva 4-Pill Dock */
@@ -2151,7 +2327,13 @@ dialog::backdrop {
   position: relative;
   display: inline-block;
   touch-action: none;
+  -webkit-user-select: none;
   user-select: none;
+  cursor: grab;
+}
+
+.canva-stage-shell.dragging {
+  cursor: grabbing;
 }
 
 .canva-overlay-canvas {
@@ -2164,13 +2346,9 @@ dialog::backdrop {
 }
 
 .canva-drag-hint {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  color: #1e40af;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid #bfdbfe;
-  border-radius: 999px;
-  padding: 5px 12px;
+  color: #475569;
   text-align: center;
 }
 
