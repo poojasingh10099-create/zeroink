@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ZeroInk" />
+  <title>ZeroInk — Smart ID & Print Studio</title>
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="icon" type="image/png" href="/static/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/css/app.css?v=23" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="brandHomeBtn" style="cursor:pointer;" title="Go to Home">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 6h14L5 18h14"/>
+          <circle cx="19" cy="6" r="1.8" fill="#38bdf8" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <h1>ZeroInk</h1>
+        <small data-i18n="brand_sub">Smart ID &amp; Print Studio</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-sm btn-glass" id="btnTopHome" title="Home Page" data-i18n="btn_home">🏠 Home</button>
+      <button class="btn btn-sm btn-glass" id="btnShowGuide" title="How it works" data-i18n="btn_guide">? Guide</button>
+      <button class="btn btn-sm btn-glass top-profile-btn" id="btnTopSettings" title="Settings &amp; Account">
+        <span class="top-mini-avatar" id="topMiniAvatar">Z</span>
+        <span>⚙️</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 0: HOME DASHBOARD (BENTO + CANVA STYLE) -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="home-header">
+        <div>
+          <h2 class="home-greeting" data-i18n="home_title">Create with ZeroInk</h2>
+          <div class="home-sub">
+            <span data-i18n="home_sub">Snap, design &amp; print 300 DPI cards</span>
+            <span class="home-stats-pill" id="homeStatsPill">0 Orders • 0 Cards</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnHomeNewOrder" data-i18n="btn_new_order">+ New Order</button>
+      </div>
+
+      <!-- Primary Bento Hero Actions -->
+      <div class="bento-hero-row">
+        <button type="button" class="bento-hero-card emerald" style="--i:0" id="tileSerialSnap">
+          <div class="bento-top-row">
+            <div class="bento-ico" style="color:#059669;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <span class="bento-tag">Today's Date Folder</span>
+          </div>
+          <h3 data-i18n="hero_snap_title">Rapid Serial Snap</h3>
+          <p data-i18n="hero_snap_desc">Shoot line-by-line with auto passport crop, neat clean &amp; serial numbering</p>
+        </button>
+
+        <button type="button" class="bento-hero-card indigo" style="--i:1" id="tileBulkExcel">
+          <div class="bento-top-row">
+            <div class="bento-ico" style="color:#4f46e5;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            </div>
+            <span class="bento-tag">XLSX • CSV • ZIP</span>
+          </div>
+          <h3 data-i18n="hero_bulk_title">Bulk Excel + Photos</h3>
+          <p data-i18n="hero_bulk_desc">Upload sheet &amp; photo ZIP — auto-match &amp; generate 100+ cards in 1 click</p>
+        </button>
+      </div>
+
+      <!-- Secondary Quick-Tool Bento Tiles -->
+      <div class="bento-mini-grid">
+        <button type="button" class="bento-mini" style="--i:2" id="tileQuickCard">
+          <div class="bento-mini-ico" style="background:#fef3c7;color:#d97706;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <div>
+            <strong data-i18n="mini_quick_title">Quick Card</strong>
+            <span data-i18n="mini_quick_sub">1–5 Urgent / Reprint</span>
+          </div>
+        </button>
+
+        <button type="button" class="bento-mini" style="--i:3" id="tileTemplates">
+          <div class="bento-mini-ico" style="background:#f3e8ff;color:#7c3aed;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H17c2.8 0 5-2.2 5-5 0-4.4-4.5-8.6-10-8.6Z"/></svg>
+          </div>
+          <div>
+            <strong data-i18n="mini_design_title">Design Studio</strong>
+            <span data-i18n="mini_design_sub">Colors, Fonts &amp; Old Tpl</span>
+          </div>
+        </button>
+
+        <button type="button" class="bento-mini" style="--i:4" id="tileOrders">
+          <div class="bento-mini-ico" style="background:#dbeafe;color:#2563eb;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          </div>
+          <div>
+            <strong data-i18n="mini_orders_title">All Folders</strong>
+            <span data-i18n="mini_orders_sub">Rename &amp; Link Share</span>
+          </div>
+        </button>
+
+        <button type="button" class="bento-mini" style="--i:5" id="tilePrintHub">
+          <div class="bento-mini-ico" style="background:#fee2e2;color:#dc2626;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          </div>
+          <div>
+            <strong data-i18n="mini_print_title">Print Export</strong>
+            <span data-i18n="mini_print_sub">300 DPI A4 &amp; CR80</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Canva-style Start with a Template Strip -->
+      <div class="home-section-head">
+        <h2 data-i18n="home_tpl_head">Start with a Template</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnHomeAllTemplates">All 14+ →</button>
+      </div>
+      <div id="homeTemplateStrip" class="home-tpl-strip"></div>
+
+      <!-- Tonal Recent Orders List -->
+      <div class="home-section-head">
+        <h2 data-i18n="home_recent_head">Recent Orders &amp; Date Folders</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnHomeViewAllOrders">See All →</button>
+      </div>
+      <div id="homeRecentGrid" class="recent-tonal-list"></div>
+    </section>
+
+    <!-- TAB 1: PROJECTS & CARDS -->
+    <section id="tab-projects" class="tab-panel">
+      <!-- Project List View -->
+      <div id="projectsListView">
+        <div id="welcomeGuide" class="hero-guide">
+          <div class="hero-guide-head">
+            <h3>3 Easy Steps to Make & Print ID Cards</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDismissGuide">Got it ✕</button>
+          </div>
+          <div class="steps-grid">
+            <div class="step-pill">
+              <div class="step-num">1</div>
+              <div>
+                <strong>Order & Design Chuno</strong>
+                <span>School, College ya Company ke liye 14+ templates me se pick karein</span>
+              </div>
+            </div>
+            <div class="step-pill">
+              <div class="step-num">2</div>
+              <div>
+                <strong>Data + Photo Collect Karein</strong>
+                <span>Camera se khichein, WhatsApp link bhejein, ya Excel/CSV import karein</span>
+              </div>
+            </div>
+            <div class="step-pill">
+              <div class="step-num">3</div>
+              <div>
+                <strong>Print Shop File Nikalein</strong>
+                <span>1 click me 300 DPI A4 Sheet PDF, CR80 PDF ya CorelDRAW ZIP paayein</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-shortcuts">
+          <button type="button" class="shortcut-pill" id="shortcutSerialSnap">📸 Rapid Serial Snap</button>
+          <button type="button" class="shortcut-pill" id="shortcutBulkWizard">📊 Bulk Excel + Photos</button>
+          <button type="button" class="shortcut-pill" id="shortcutNewOrder">➕ New Order</button>
+          <button type="button" class="shortcut-pill" id="shortcutQuickCard">⚡ Urgent 1–5 Cards</button>
+          <button type="button" class="shortcut-pill" id="shortcutTemplates">🎨 14+ Templates</button>
+          <button type="button" class="shortcut-pill" id="shortcutPrintHub">🖨️ Print Shop Export</button>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>Your Orders / Projects</h2>
+            <p class="sub-hint">Tap any order below to add cards, share link, or export print files</p>
+          </div>
+          <button class="btn btn-primary btn-pulse" id="btnNewProject">+ New Order</button>
+        </div>
+        <div id="projectsGrid" class="grid-cards"></div>
+      </div>
+
+      <!-- Active Project Detail View -->
+      <div id="projectDetailView" class="hidden">
+        <div class="section-head">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button class="btn btn-secondary btn-sm" id="btnBackProjects">← Back</button>
+            <div>
+              <h2 id="projTitle" style="margin:0;">Project</h2>
+              <small id="projMeta" style="color:var(--muted);"></small>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="btnRenameProject">✏️ Rename</button>
+            <button class="btn btn-secondary btn-sm" id="btnEditProjectTemplate">Template</button>
+            <button class="btn btn-primary btn-sm" id="btnOpenExport">Export / Print</button>
+          </div>
+        </div>
+
+        <div class="action-strip">
+          <button class="btn btn-primary btn-sm" id="btnAddCard">+ Add Card (Camera)</button>
+          <button class="btn btn-success btn-sm" id="btnOpenSerialSnap">📸 Rapid Serial Snap</button>
+          <button class="btn btn-secondary btn-sm" id="btnShareForm">Share Form Link</button>
+          <button class="btn btn-secondary btn-sm" id="btnImportCsv">📊 Bulk Excel / CSV + Photos</button>
+          <button class="btn btn-danger btn-sm" id="btnDeleteProject">Delete Order</button>
+        </div>
+
+        <div id="pendingBanner" class="banner-warn hidden">
+          <span id="pendingBannerText">0 cards pending approval from shared link</span>
+          <button class="btn btn-warn btn-sm" id="btnApproveAll">Approve All Pending</button>
+        </div>
+
+        <div class="toolbar">
+          <input type="search" id="cardSearchInput" class="search-input" placeholder="Search name, ID no, class, phone..." />
+          <div class="filter-chips" id="statusFilters">
+            <button class="chip active" data-status="all">All</button>
+            <button class="chip" data-status="pending">Pending</button>
+            <button class="chip" data-status="approved">Approved</button>
+            <button class="chip" data-status="printed">Printed</button>
+          </div>
+        </div>
+
+        <div id="cardsList" class="person-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: QUICK CARD / URGENT REPRINT -->
+    <section id="tab-quick" class="tab-panel">
+      <div class="section-head">
+        <h2>Quick Card & Urgent Reprint</h2>
+      </div>
+      <div class="designer-layout">
+        <div class="card-box">
+          <h3 style="margin-top:0;font-size:15px;">Reprint Old Card (Search Any Order)</h3>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input type="search" id="globalReprintSearch" class="search-input" placeholder="Name or Roll/Emp ID..." />
+            <button class="btn btn-secondary" id="btnGlobalSearch">Find</button>
+          </div>
+          <div id="globalSearchResults" class="person-list" style="margin-bottom:16px;"></div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+          <h3 style="margin:0 0 10px;font-size:15px;">Create 1–5 Instant Cards</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>Use Project Template</label>
+              <select id="quickProjectSelect"></select>
+            </div>
+            <div class="field">
+              <label>ID / Roll / Emp Code</label>
+              <input type="text" id="quickCode" placeholder="e.g. EMP-105 or SPS-210" />
+            </div>
+            <div class="field">
+              <label>Full Name *</label>
+              <input type="text" id="quickName" placeholder="Full Name" />
+            </div>
+            <div id="quickDynamicFields" class="form-grid"></div>
+            <div class="field">
+              <label>Photo (Camera ya Gallery se)</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <img id="quickPhotoPreview" class="person-thumb" alt="Preview" />
+                <button type="button" class="btn btn-primary btn-sm" id="btnQuickCam">📷 Camera</button>
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  🖼️ Gallery
+                  <input type="file" id="quickPhotoInput" accept="image/*" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div id="quickFormErrSummary" class="form-err-summary hidden"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+              <button class="btn btn-primary" id="btnQuickSaveAndPrint">Save & Export PDF</button>
+              <button class="btn btn-secondary" id="btnQuickAddToBatch">+ Add to Quick Batch (<span id="quickBatchCount">0</span>)</button>
+            </div>
+          </div>
+          <div id="quickBatchList" class="person-list" style="margin-top:12px;"></div>
+          <div id="quickBatchExportWrap" class="hidden" style="margin-top:10px;">
+            <button class="btn btn-success btn-block" id="btnExportQuickBatch">Export Quick Batch Print PDF</button>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <div class="preview-canvas-wrap">
+            <div class="preview-card-box">
+              <span>Live Front (300 DPI)</span>
+              <canvas id="quickFrontCanvas" class="preview-canvas"></canvas>
+            </div>
+            <div class="preview-card-box">
+              <span>Live Back (QR + Info)</span>
+              <canvas id="quickBackCanvas" class="preview-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TEMPLATE DESIGNER -->
+    <section id="tab-designer" class="tab-panel">
+      <div class="section-head">
+        <h2>Card Template Designer & Gallery</h2>
+        <select id="designerProjectSelect" class="search-input" style="max-width:280px;"></select>
+      </div>
+
+      <div class="tpl-gallery-box">
+        <div class="section-head" style="margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;">Ready-Made Templates (Tap to Apply)</h3>
+            <small style="color:var(--muted);">14+ pre-designed layouts across School, College, Company, Medical & Events</small>
+          </div>
+          <div class="filter-chips" id="tplCategoryFilters">
+            <button type="button" class="chip active" data-tcat="all">All (14+)</button>
+            <button type="button" class="chip" data-tcat="custom">⭐ My Uploaded</button>
+            <button type="button" class="chip" data-tcat="school">School</button>
+            <button type="button" class="chip" data-tcat="college">College</button>
+            <button type="button" class="chip" data-tcat="company">Company</button>
+            <button type="button" class="chip" data-tcat="event">Events</button>
+          </div>
+        </div>
+        <div id="tplGalleryGrid" class="tpl-gallery-grid"></div>
+      </div>
+
+      <div class="designer-layout">
+        <div class="card-box">
+          <div class="form-grid">
+            <div class="field">
+              <label>Organization Name (Header)</label>
+              <input type="text" id="desOrgName" />
+            </div>
+            <div class="field">
+              <label>Subtitle / Session / Tagline</label>
+              <input type="text" id="desOrgSub" />
+            </div>
+            <div class="form-grid two">
+              <div class="field">
+                <label>Category</label>
+                <select id="desCategory">
+                  <option value="school">School</option>
+                  <option value="college">College</option>
+                  <option value="company">Company / Staff</option>
+                  <option value="event">Event / Pass</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Orientation</label>
+                <select id="desOrientation">
+                  <option value="portrait">Portrait (Vertical)</option>
+                  <option value="landscape">Landscape (Horizontal)</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid two">
+              <div class="field">
+                <label>Header Style</label>
+                <select id="desStyle">
+                  <option value="modern_header">Modern Curve</option>
+                  <option value="classic_crest">Classic Gold Strip</option>
+                  <option value="corporate_stripe">Corporate Diagonal</option>
+                  <option value="badge_bold">Bold Banner</option>
+                  <option value="split_sidebar">Side Accent Strip</option>
+                  <option value="lanyard_dark">Dark Press / Crew</option>
+                  <option value="minimal_clean">Minimal Light</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Photo Frame Shape</label>
+                <select id="desPhotoShape">
+                  <option value="rounded">Rounded Passport</option>
+                  <option value="circle">Circle Frame</option>
+                  <option value="square">Sharp Rectangle</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid two">
+              <div class="field">
+                <label>Card Background Pattern</label>
+                <select id="desBgPattern">
+                  <option value="none">Clean White</option>
+                  <option value="circles">Soft Circles</option>
+                  <option value="dots">Security Micro Dots</option>
+                  <option value="diagonal">Diagonal Watermark</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>QR Code on Back</label>
+                <select id="desShowQr">
+                  <option value="1">Show QR Code</option>
+                  <option value="0">Hide QR Code</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Font Style (Tap to Preview)</label>
+              <div class="font-pills" id="desFontPills">
+                <button type="button" class="font-pill active" data-font="sans"><strong style="font-family:system-ui,sans-serif">Aa</strong><span>Modern</span></button>
+                <button type="button" class="font-pill" data-font="display"><strong style="font-family:'Trebuchet MS',sans-serif">Aa</strong><span>Bold</span></button>
+                <button type="button" class="font-pill" data-font="serif"><strong style="font-family:Georgia,serif">Aa</strong><span>Classic</span></button>
+                <button type="button" class="font-pill" data-font="editorial"><strong style="font-family:Palatino,serif">Aa</strong><span>Editorial</span></button>
+                <button type="button" class="font-pill" data-font="rounded"><strong style="font-family:ui-rounded,sans-serif">Aa</strong><span>Rounded</span></button>
+                <button type="button" class="font-pill" data-font="compact"><strong style="font-family:'Arial Narrow',sans-serif">Aa</strong><span>Compact</span></button>
+                <button type="button" class="font-pill" data-font="mono"><strong style="font-family:'Courier New',monospace">Aa</strong><span>Mono</span></button>
+                <button type="button" class="font-pill" data-font="script"><strong style="font-family:'Brush Script MT',cursive">Aa</strong><span>Script</span></button>
+              </div>
+              <input type="hidden" id="desFontFamily" value="sans" />
+            </div>
+            <div class="form-grid two">
+              <div class="field">
+                <label>Font Size</label>
+                <select id="desFontScale">
+                  <option value="0.9">Compact (Small)</option>
+                  <option value="1">Standard (Normal)</option>
+                  <option value="1.12">Large (Bold)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Card Badge Title</label>
+                <input type="text" id="desBadgeText" placeholder="e.g. STUDENT ID CARD" />
+              </div>
+            </div>
+            <div class="field">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" id="desLanyardHole" style="width:auto;" />
+                <span>Show Lanyard Punch Slot Guide on Top</span>
+              </label>
+            </div>
+            <div class="field">
+              <label>Quick Color Themes (1-Tap)</label>
+              <div class="swatch-row" id="desColorSwatches">
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#1d4ed8,#0f172a)" data-a="#1d4ed8" data-s="#0f172a" data-bg="#ffffff" data-t="#0f172a" title="Royal Blue"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#991b1b,#1e293b)" data-a="#991b1b" data-s="#1e293b" data-bg="#fffbeb" data-t="#1e293b" title="Crimson Cream"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0f766e,#134e4a)" data-a="#0f766e" data-s="#134e4a" data-bg="#ffffff" data-t="#0f172a" title="Emerald"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#7c3aed,#1e1b4b)" data-a="#7c3aed" data-s="#1e1b4b" data-bg="#ffffff" data-t="#0f172a" title="Purple Indigo"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#d97706,#1c1917)" data-a="#d97706" data-s="#1c1917" data-bg="#ffffff" data-t="#1c1917" title="Amber Gold"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#0284c7,#0c4a6e)" data-a="#0284c7" data-s="#0c4a6e" data-bg="#f0f9ff" data-t="#0c4a6e" title="Medical Sky"></button>
+                <button type="button" class="swatch-btn" style="background:linear-gradient(135deg,#dc2626,#111827)" data-a="#dc2626" data-s="#111827" data-bg="#ffffff" data-t="#111827" title="Crimson Dark"></button>
+              </div>
+            </div>
+            <div class="canva-box" id="canvaColorBox">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:12.5px;">🎨 Canva-Style Color & Brush Studio</strong>
+                <button type="button" class="btn btn-primary btn-sm" id="btnEyedropperBrush">🖌️ Pick Color Brush</button>
+              </div>
+              <div class="color-target-tabs" id="colorTargetTabs">
+                <button type="button" class="ctarget-chip active" data-ctarget="accent"><span class="ctarget-dot" id="dotAccent"></span>Header</button>
+                <button type="button" class="ctarget-chip" data-ctarget="secondary"><span class="ctarget-dot" id="dotSecondary"></span>Footer</button>
+                <button type="button" class="ctarget-chip" data-ctarget="cardbg"><span class="ctarget-dot" id="dotCardBg"></span>Card BG</button>
+                <button type="button" class="ctarget-chip" data-ctarget="text"><span class="ctarget-dot" id="dotTextColor"></span>Text</button>
+              </div>
+              <div class="color-spectrum-grid" id="canvaSpectrumGrid"></div>
+              <div class="canva-brush-bar">
+                <input type="color" id="canvaCustomPicker" value="#1d4ed8" style="width:48px;height:36px;padding:2px;border-radius:8px;border:1px solid #cbd5e1;" title="All Colors Spectrum" />
+                <input type="text" id="canvaHexInput" value="#1d4ed8" maxlength="7" style="width:98px;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:13px;" placeholder="#1D4ED8" />
+                <button type="button" class="btn btn-secondary btn-sm hidden" id="btnScreenEyeDropper">🎯 Screen Pick</button>
+              </div>
+              <input type="hidden" id="desAccent" value="#1d4ed8" />
+              <input type="hidden" id="desSecondary" value="#0f172a" />
+              <input type="hidden" id="desCardBg" value="#ffffff" />
+              <input type="hidden" id="desTextColor" value="#0f172a" />
+            </div>
+            <div class="form-grid two">
+              <div class="field">
+                <label>Phone / Helpline</label>
+                <input type="text" id="desPhone" />
+              </div>
+              <div class="field">
+                <label>Address (Footer)</label>
+                <input type="text" id="desAddress" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Back-Side Instructions / Terms</label>
+              <textarea id="desTerms" rows="2"></textarea>
+            </div>
+            <div class="field">
+              <label>Upload Logo, Signature & Test ID Photo</label>
+              <div class="upload-tiles">
+                <div class="upload-tile">
+                  <img id="desLogoThumb" alt="Logo" />
+                  <span style="font-size:11.5px;font-weight:700;">Org Logo</span>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    Upload
+                    <input type="file" id="desLogoInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearLogo">Clear</button>
+                </div>
+                <div class="upload-tile">
+                  <img id="desSignThumb" alt="Sign" />
+                  <span style="font-size:11.5px;font-weight:700;">Signature</span>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    Upload
+                    <input type="file" id="desSignInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSign">Clear</button>
+                </div>
+                <div class="upload-tile">
+                  <img id="desPhotoThumb" alt="ID Photo" />
+                  <span style="font-size:11.5px;font-weight:700;">ID Photo</span>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnDesCam">📷</button>
+                    <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                      🖼️ Gallery
+                      <input type="file" id="desSamplePhotoInput" accept="image/*" class="hidden" />
+                    </label>
+                  </div>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearSamplePhoto">Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="canva-box" id="customTplPanel">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:12.5px;">📤 Upload School / College Old Template</strong>
+                <label style="font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:5px;cursor:pointer;">
+                  <input type="checkbox" id="desUseCustomBg" style="width:auto;" />
+                  <span>Use Custom Template</span>
+                </label>
+              </div>
+              <small style="color:var(--muted);font-size:11.5px;">School ya College ka purana blank ID template (PNG/JPG) upload karein — app usi par photo aur details bhar dega!</small>
+              <div class="form-grid two">
+                <div class="upload-tile">
+                  <img id="desCustomFrontThumb" alt="Front Template" />
+                  <span style="font-size:11px;font-weight:700;">Front Template</span>
+                  <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                    📤 Upload Front
+                    <input type="file" id="desCustomFrontInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomFront">Clear</button>
+                </div>
+                <div class="upload-tile">
+                  <img id="desCustomBackThumb" alt="Back Template" />
+                  <span style="font-size:11px;font-weight:700;">Back Template (Opt.)</span>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    📤 Upload Back
+                    <input type="file" id="desCustomBackInput" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" class="btn btn-danger btn-sm hidden" id="btnClearCustomBack">Clear</button>
+                </div>
+              </div>
+              <div id="customPosBox" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+                <div class="form-grid two">
+                  <div class="field"><label>Photo Left-Right (%)</label><input type="range" id="layPhotoX" min="10" max="90" value="50" /></div>
+                  <div class="field"><label>Photo Top-Bottom (%)</label><input type="range" id="layPhotoY" min="5" max="65" value="21" /></div>
+                </div>
+                <div class="form-grid two">
+                  <div class="field"><label>Photo Size (%)</label><input type="range" id="layPhotoSize" min="18" max="55" value="36" /></div>
+                  <div class="field"><label>Text Top-Bottom (%)</label><input type="range" id="layTextY" min="15" max="85" value="53" /></div>
+                </div>
+                <div class="field"><label>Text Left-Right (%)</label><input type="range" id="layTextX" min="8" max="85" value="50" /></div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSaveCustomTplLibrary">⭐ Save to My Templates Library</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Front Card Fields (Add / Remove)</label>
+              <div id="desFrontFieldsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddFrontField" style="margin-top:6px;">+ Add Field</button>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="btnSaveTemplate">Save Template Changes</button>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <div id="brushActiveBanner" class="brush-banner hidden">
+            <span>🖌️ Brush Mode ON: Tap/click anywhere on the card or logo below to pick its color!</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCancelBrush">Cancel</button>
+          </div>
+          <div class="preview-canvas-wrap">
+            <div class="preview-card-box">
+              <span>Front Preview (300 DPI)</span>
+              <canvas id="desFrontCanvas" class="preview-canvas"></canvas>
+            </div>
+            <div class="preview-card-box">
+              <span>Back Preview (300 DPI)</span>
+              <canvas id="desBackCanvas" class="preview-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PRINT SHOP EXPORT HUB -->
+    <section id="tab-print" class="tab-panel">
+      <div class="section-head">
+        <h2>Print Shop Export Hub</h2>
+      </div>
+      <div class="grid-cards">
+        <div class="card-box">
+          <h3 style="margin-top:0;">Ready Orders to Export</h3>
+          <div id="printHubProjects" class="person-list"></div>
+        </div>
+        <div class="card-box">
+          <h3 style="margin-top:0;">Print Shop Guide (CR80 & A4)</h3>
+          <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;display:flex;flex-direction:column;gap:8px;">
+            <li><strong>CR80 Standard Size:</strong> Exact <code>85.6 × 53.98 mm</code> at <strong>300 DPI</strong> — fits every PVC pouch, lanyard, Evolis & Zebra printer.</li>
+            <li><strong>A4 Sheet (9 Portrait / 10 Landscape):</strong> Corner crop marks included for clean manual/machine cutting.</li>
+            <li><strong>A4 PVC Tray (8 Cards):</strong> Use "A4 8-Card PVC Tray" when printing on pre-die-cut 2×4 PVC sheets.</li>
+            <li><strong>Duplex / Back Alignment:</strong> Enable <em>Mirror Back Columns</em> so back side lands directly behind front when flipping A4 long-edge.</li>
+            <li><strong>Leftover Sheet Saver:</strong> Set <em>Start Slot</em> (e.g. Slot 4) to print urgent single cards on remaining spaces of a used A4 sheet.</li>
+            <li><strong>CorelDRAW / Press ZIP:</strong> Gives <code>records.csv</code> + neatly renamed <code>photos/</code> folder for 1-click Print Merge.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SUBTLE GOOGLE / APPLE / INSTAGRAM STYLE SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-wrap">
+        <div class="settings-head">
+          <div>
+            <h2 style="margin:0;font-size:21px;font-weight:850;letter-spacing:-0.02em;" data-i18n="settings_title">Settings</h2>
+            <small style="color:var(--muted);font-size:12.5px;" data-i18n="settings_sub">Account, Language, Files &amp; Studio Preferences</small>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsBack">← Back</button>
+        </div>
+
+        <!-- Account & Sign-In Center -->
+        <div class="settings-group-label" data-i18n="sec_account">Account &amp; Sign-In</div>
+        <div class="settings-profile-card">
+          <div class="settings-profile-top">
+            <div class="settings-avatar-wrap" id="btnAvatarQuickChange" title="Change Profile Picture">
+              <span id="settingsAvatarFallback">Z</span>
+              <img id="settingsAvatarImg" class="hidden" alt="Profile" />
+              <span class="settings-avatar-cam">📷</span>
+            </div>
+            <div class="settings-profile-meta">
+              <h3 id="settingsDisplayName">ZeroInk Studio</h3>
+              <p id="settingsAccountSub">Smart ID &amp; Print Studio • Signed In</p>
+              <span class="provider-pill" id="settingsProviderBadge">● Active Profile</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnOpenEditProfile" data-i18n="btn_edit_profile">Edit Profile</button>
+          </div>
+
+          <div class="settings-auth-btns">
+            <button type="button" class="btn-sso btn-profile-cont" id="btnContinueSavedProfile" style="grid-column:1/-1;">
+              <span>👤</span>
+              <span data-i18n="btn_continue_profile">Continue with this Profile</span>
+            </button>
+            <button type="button" class="btn-sso btn-google" id="btnContinueGoogle">
+              <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.2-.2-2H12z"/></svg>
+              <span data-i18n="btn_google">Continue with Google</span>
+            </button>
+            <button type="button" class="btn-sso btn-apple" id="btnContinueApple">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16.36 13.06c.03 2.9 2.55 3.87 2.58 3.88-.02.07-.4 1.38-1.33 2.74-.8 1.17-1.64 2.34-2.95 2.36-1.29.02-1.7-.77-3.18-.77-1.47 0-1.94.75-3.16.79-1.27.05-2.24-1.27-3.05-2.43-1.66-2.39-2.93-6.75-1.22-9.71.85-1.47 2.36-2.4 4-2.42 1.25-.02 2.43.84 3.19.84.76 0 2.19-1.04 3.69-.89.63.03 2.39.25 3.53 1.91-.09.06-2.11 1.23-2.09 3.7zM14.1 6.7c.68-.82 1.13-1.96 1-3.1-.98.04-2.16.65-2.86 1.47-.62.72-1.17 1.88-1.02 2.99 1.09.08 2.2-.55 2.88-1.36z"/></svg>
+              <span data-i18n="btn_apple">Continue with Apple</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Language & Region -->
+        <div class="settings-group-label" data-i18n="sec_language">Language &amp; Region</div>
+        <div class="settings-group">
+          <button type="button" class="set-row" id="btnOpenLanguageModal">
+            <div class="set-ico" style="background:#eff6ff;color:#2563eb;">🌐</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_language">App Language</strong>
+              <small>12 Indian + 9 Global languages</small>
+            </div>
+            <span class="set-val" id="settingsLangCurrent">English (India)</span>
+            <span class="set-chev">›</span>
+          </button>
+        </div>
+
+        <!-- Files, Storage & Backup -->
+        <div class="settings-group-label" data-i18n="sec_files">Files, Storage &amp; Backup</div>
+        <div class="settings-group">
+          <button type="button" class="set-row" id="btnSettingsOpenFolders">
+            <div class="set-ico" style="background:#ecfdf5;color:#059669;">📁</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_files_folders">Saved Date Folders &amp; Orders</strong>
+              <small id="settingsStorageSummary">0 Orders • 0 Cards • 0 Photos</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+          <button type="button" class="set-row" id="btnSettingsBackup">
+            <div class="set-ico" style="background:#eef2ff;color:#4f46e5;">💾</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_files_backup">Export Studio Backup (.json)</strong>
+              <small>Download all folders, photos &amp; templates safely</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+          <a class="set-row" href="/static/samples/sample_school_bulk.xlsx" download="sample_school_bulk.xlsx" style="text-decoration:none;color:inherit;">
+            <div class="set-ico" style="background:#fef3c7;color:#d97706;">📊</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_files_sample">Download Sample Excel (.xlsx)</strong>
+              <small>Ready-made 10 student test sheet for Bulk upload</small>
+            </div>
+            <span class="set-chev">›</span>
+          </a>
+          <a class="set-row" href="/static/downloads/ZeroInk_Mac_App.zip" download="ZeroInk_Mac_App.zip" style="text-decoration:none;color:inherit;">
+            <div class="set-ico" style="background:#dbeafe;color:#1d4ed8;">💻</div>
+            <div class="set-text">
+              <strong>Download Mac App (ZeroInk.app.zip)</strong>
+              <small>Unzip &amp; double-click ZeroInk.app on any Mac</small>
+            </div>
+            <span class="set-chev">›</span>
+          </a>
+          <a class="set-row" href="/static/downloads/ZeroInk_iPhone_Preview.html" download="ZeroInk_iPhone_Preview.html" style="text-decoration:none;color:inherit;">
+            <div class="set-ico" style="background:#e0f2fe;color:#0284c7;">📱</div>
+            <div class="set-text">
+              <strong>Download iPhone Preview File (.html)</strong>
+              <small>Single standalone file you can save/open offline</small>
+            </div>
+            <span class="set-chev">›</span>
+          </a>
+          <a class="set-row" href="/static/downloads/ZeroInk_Studio_App.zip" download="ZeroInk_Studio_App.zip" style="text-decoration:none;color:inherit;">
+            <div class="set-ico" style="background:#f3e8ff;color:#7c3aed;">📦</div>
+            <div class="set-text">
+              <strong>Download Complete App Package (.zip)</strong>
+              <small>Full portable ZeroInk server + UI bundle</small>
+            </div>
+            <span class="set-chev">›</span>
+          </a>
+          <button type="button" class="set-row" id="btnSettingsClearCache">
+            <div class="set-ico" style="background:#f1f5f9;color:#475569;">🧹</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_files_cache">Clear Offline Cache</strong>
+              <small>Refresh latest app assets without deleting saved cards</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+        </div>
+
+        <!-- Studio Preferences -->
+        <div class="settings-group-label" data-i18n="sec_prefs">Studio Preferences</div>
+        <div class="settings-group">
+          <div class="set-row" style="cursor:default;">
+            <div class="set-ico" style="background:#f3e8ff;color:#7c3aed;">✨</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_pref_crop">Auto Passport Crop &amp; Neat Clean</strong>
+              <small>Automatically center face &amp; brighten lighting on snap</small>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="prefAutoNeatCrop" checked />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="set-row" style="cursor:default;">
+            <div class="set-ico" style="background:#dbeafe;color:#2563eb;">📅</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_pref_folder">Auto Date-Wise Shoot Folder</strong>
+              <small>Separate each day's photos cleanly by date</small>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="prefAutoDateFolder" checked />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="set-row" style="cursor:default;">
+            <div class="set-ico" style="background:#dcfce7;color:#16a34a;">🛡️</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_pref_rules">Strict Name / Date / Age Rules</strong>
+              <small>Block numbers in Names, future DOBs &amp; class mismatches</small>
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="prefStrictRules" checked />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Privacy & Support -->
+        <div class="settings-group-label" data-i18n="sec_support">Privacy &amp; Support</div>
+        <div class="settings-group">
+          <button type="button" class="set-row" id="btnSettingsGuide">
+            <div class="set-ico" style="background:#e0f2fe;color:#0284c7;">📖</div>
+            <div class="set-text">
+              <strong>App Walkthrough &amp; Guide</strong>
+              <small>Step-by-step ID shooting, Excel &amp; Print Export help</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+          <div class="set-row" style="cursor:default;">
+            <div class="set-ico" style="background:#f1f5f9;color:#334155;">ℹ️</div>
+            <div class="set-text">
+              <strong>ZeroInk • Version 2.0</strong>
+              <small>All photos &amp; client data stay private on your local device</small>
+            </div>
+            <span class="set-val">300 DPI Ready</span>
+          </div>
+        </div>
+
+        <!-- Session & Account Danger Zone -->
+        <div class="settings-group-label" data-i18n="sec_danger">Session &amp; Account Control</div>
+        <div class="settings-group">
+          <button type="button" class="set-row" id="btnSettingsLogout">
+            <div class="set-ico" style="background:#fef3c7;color:#b45309;">🚪</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_logout">Log Out</strong>
+              <small>Sign out safely (keep saved orders &amp; profile for 1-tap return)</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+          <button type="button" class="set-row danger" id="btnSettingsDeleteAcc">
+            <div class="set-ico" style="background:#fee2e2;color:#dc2626;">🗑️</div>
+            <div class="set-text">
+              <strong data-i18n="lbl_delete_acc">Delete Account</strong>
+              <small>Permanently remove profile (with option to wipe studio data)</small>
+            </div>
+            <span class="set-chev">›</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home">
+      <span class="ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+      </span>
+      <span data-i18n="nav_home">Home</span>
+    </button>
+    <button class="nav-btn" data-tab="projects">
+      <span class="ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+      </span>
+      <span data-i18n="nav_orders">Orders</span>
+    </button>
+    <button class="nav-btn" data-tab="quick">
+      <span class="ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </span>
+      <span data-i18n="nav_quick">Quick</span>
+    </button>
+    <button class="nav-btn" data-tab="designer">
+      <span class="ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      </span>
+      <span data-i18n="nav_templates">Templates</span>
+    </button>
+    <button class="nav-btn" data-tab="print">
+      <span class="ico">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      </span>
+      <span data-i18n="nav_print">Print</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: NEW PROJECT -->
+  <dialog id="dlgNewProject">
+    <form method="dialog" class="modal-wrap" id="formNewProject">
+      <div class="modal-head">
+        <h3>Create New ID Card Order</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid two">
+          <div class="field">
+            <label>Category *</label>
+            <select id="newProjCat">
+              <option value="school">School (Students / Staff)</option>
+              <option value="college">College / Institute</option>
+              <option value="company">Company / Factory / Office</option>
+              <option value="event">Event / Visitor Pass</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Starter Design Template</label>
+            <select id="newProjTemplate"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Order / Project Name *</label>
+          <input type="text" id="newProjName" required placeholder="e.g. Modern Public School 2026" />
+        </div>
+        <div class="field">
+          <label>Organization Name (Printed on Card) *</label>
+          <input type="text" id="newProjOrg" required placeholder="e.g. MODERN PUBLIC SCHOOL" />
+        </div>
+        <div class="field">
+          <label>Subtitle / Session / Department</label>
+          <input type="text" id="newProjSub" placeholder="e.g. Session 2026-27 • CBSE" />
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label>Phone</label>
+            <input type="text" id="newProjPhone" placeholder="+91 98..." />
+          </div>
+          <div class="field">
+            <label>Orientation</label>
+            <select id="newProjOrient">
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Address</label>
+          <input type="text" id="newProjAddr" placeholder="School / Office Address" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Order</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: ADD / EDIT CARD -->
+  <dialog id="dlgCardForm">
+    <form method="dialog" class="modal-wrap" id="formCard">
+      <div class="modal-head">
+        <h3 id="dlgCardTitle">Add ID Card</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editCardId" />
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <img id="cardPhotoPreview" class="person-thumb" style="width:74px;height:92px;" alt="Photo" />
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnCardCam">📷 Camera</button>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                🖼️ Gallery
+                <input type="file" id="cardPhotoInput" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRecropCardPhoto">✂️ Adjust / Crop</button>
+          </div>
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label>ID / Roll / Emp Code</label>
+            <input type="text" id="cardCodeInput" placeholder="e.g. SPS-105" />
+          </div>
+          <div class="field">
+            <label>Status</label>
+            <select id="cardStatusInput">
+              <option value="approved">Approved (Ready to Print)</option>
+              <option value="pending">Pending Review</option>
+              <option value="printed">Printed</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Full Name *</label>
+          <input type="text" id="cardNameInput" required placeholder="Student / Employee Full Name" />
+        </div>
+        <div id="cardDynamicFields" class="form-grid two"></div>
+        <div id="cardFormErrSummary" class="form-err-summary hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Card</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: RAPID SERIAL SNAPPER (IDSNAPPER SPLIT-SCREEN MODE) -->
+  <dialog id="dlgSerialSnap" style="width:min(620px, calc(100vw - 20px));">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>📸 Rapid Serial Shoot (IDSnapper Mode)</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCloseSerialSnap">✕</button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div class="form-grid two">
+          <div class="field">
+            <label>Shoot Mode</label>
+            <select id="serialModeSelect">
+              <option value="counter">Serial Counter Shoot (101, 102, 103...)</option>
+              <option value="rollcall">Excel Roll-Call (Missing Photos Queue)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Folder / Date Shoot Batch</label>
+            <div style="display:flex;gap:5px;">
+              <select id="serialProjectSelect" style="flex:1;"></select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRenameSerialFolder" title="Rename Folder">✏️</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnNewDateFolder" title="Create Today's Date Folder">📅+</button>
+            </div>
+          </div>
+        </div>
+
+        <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer;color:#1e3a8a;">
+          <input type="checkbox" id="serialAutoClean" checked style="width:auto;" />
+          <span>✨ Auto Passport Crop + Neat &amp; Clean Lighting (Khud Clean Kare)</span>
+        </label>
+
+        <!-- Counter Mode Config -->
+        <div id="serialCounterConfig" class="form-grid two">
+          <div class="field">
+            <label>Prefix + Next Number</label>
+            <div style="display:flex;gap:6px;">
+              <input type="text" id="serialPrefix" placeholder="Prefix (e.g. SPS-)" style="width:45%;" />
+              <input type="number" id="serialNextNum" value="101" min="1" style="width:55%;" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Quick Name (Optional)</label>
+            <input type="text" id="serialQuickName" placeholder="Leave blank for Student #101" />
+          </div>
+        </div>
+
+        <!-- Split-Screen Top Strip: Current Target OR Last Captured -->
+        <div class="serial-top-card">
+          <img id="serialLastThumb" class="person-thumb" alt="Last Shot" />
+          <div class="person-info">
+            <h4 id="serialTopTitle">Ready to Shoot: #101</h4>
+            <div class="person-meta" id="serialTopSub">Tap Snap &amp; Next to capture &amp; auto-number</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="btnSerialPrev">◀ Prev</button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="btnSerialSkip">Skip ▶</button>
+            <button type="button" class="btn btn-warn btn-sm hidden" id="btnSerialRetake">↻ Retake</button>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="btnSerialDeleteLast">🗑️</button>
+          </div>
+        </div>
+
+        <!-- Continuous Live Camera Viewfinder -->
+        <div class="serial-cam-wrap">
+          <video id="serialVideo" autoplay playsinline muted></video>
+          <div id="serialGridOverlay" class="serial-grid-overlay"></div>
+          <div class="serial-oval"><div></div></div>
+          <div class="serial-badge-overlay">
+            <span class="serial-pill" id="serialLiveBadge">NEXT: 101</span>
+            <span class="serial-pill" id="serialCountBadge">0 Shot(s)</span>
+          </div>
+        </div>
+
+        <!-- Serial Excel Auto-Merge Panel -->
+        <div class="canva-box" id="serialExcelBox" style="padding:10px 12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:12.5px;">📊 Upload Excel / CSV to Fill Serial Cards (1..100 / 200+)</strong>
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📄 Upload Excel / CSV
+              <input type="file" id="serialExcelInput" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
+            </label>
+          </div>
+          <small style="color:var(--muted);font-size:11.5px;">Jis serial number (jaise 101, 200, 201) se photos click ki hain, wahi serial wali Excel upload karein — photo + Excel data merge hokar neeche card ban jayega!</small>
+          <div id="serialExcelPreview" style="font-size:12px;color:var(--muted);"></div>
+          <div id="serialExcelMapper" class="form-grid two hidden"></div>
+          <div id="serialExcelActionRow" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <label style="font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="serialCreateUnmatched" style="width:auto;" />
+              <span>Bina photo wale extra Excel rows ke liye bhi pending card banayein</span>
+            </label>
+            <div id="serialExcelStats" style="font-size:12px;font-weight:700;"></div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSerialMergeExcel">⚡ Merge Excel &amp; Generate Cards Below</button>
+          </div>
+        </div>
+
+        <!-- Generated Serial Cards Preview List Below -->
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:12.5px;">🪪 Batch Photos &amp; Generated Cards</strong>
+            <span class="pill" id="serialBatchCount">0 cards</span>
+          </div>
+          <div id="serialCardsList" style="display:flex;flex-direction:column;gap:7px;max-height:240px;overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSerialFlip">🔄 Flip</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSerialGridToggle">▦ Grid</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            🖼️ File Snap
+            <input type="file" id="serialFileSnapInput" accept="image/*" class="hidden" />
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-primary" id="btnSerialSnapNow">📸 SNAP &amp; NEXT</button>
+          <button type="button" class="btn btn-success btn-sm" id="btnSerialDone">Done ✓</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: LIVE CAMERA (WHATSAPP STYLE) -->
+  <dialog id="dlgCamera">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>📷 Take ID Photo</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCloseCamera">✕</button>
+      </div>
+      <div class="modal-body crop-box">
+        <div style="position:relative;width:100%;max-width:340px;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#0f172a;">
+          <video id="camVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+          <div style="position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;">
+            <div style="width:62%;height:68%;border:2px dashed rgba(255,255,255,0.75);border-radius:50%;box-shadow:0 0 0 999px rgba(15,23,42,0.28);"></div>
+          </div>
+        </div>
+        <small id="camStatusText" style="color:var(--muted);">Center face inside the oval guide</small>
+        <input type="file" id="camNativeFallbackInput" accept="image/*" capture="environment" class="hidden" />
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn btn-secondary" id="btnSwitchCam">🔄 Flip Camera</button>
+        <button type="button" class="btn btn-primary" id="btnCaptureCam">📸 Capture</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: PHOTO CROPPER -->
+  <dialog id="dlgCrop">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>Crop & Center Passport Photo</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body crop-box">
+        <canvas id="cropCanvas" width="300" height="360"></canvas>
+        <small style="color:var(--muted);">Drag photo to center face • Use sliders below</small>
+        <div class="form-grid two" style="width:100%;">
+          <div class="field">
+            <label>Zoom</label>
+            <input type="range" id="cropZoom" min="0.5" max="3.5" step="0.05" value="1" />
+          </div>
+          <div class="field">
+            <label>Brightness</label>
+            <input type="range" id="cropBright" min="75" max="140" step="2" value="100" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="btn btn-secondary" id="btnAutoCleanCrop">✨ Auto Neat &amp; Clean</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+          <button type="button" class="btn btn-primary" id="btnApplyCrop">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: SHARE FORM LINK -->
+  <dialog id="dlgShare">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>Share Self-Entry Link (No WhatsApp Photo Chaos!)</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:13.5px;color:#334155;">
+          Ye link school teacher, parents, ya company HR ko WhatsApp par bhej dein. Wo apne phone se seedha details + cropped photo bhar denge, aur aapko app me <strong>Pending</strong> tab me ready milega.
+        </p>
+        <div class="field">
+          <label>Public Entry Link</label>
+          <input type="text" id="shareUrlInput" readonly />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="btnCopyShareLink">Copy Link</button>
+          <a id="btnWhatsappShare" target="_blank" rel="noopener" class="btn btn-success">Send on WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: BULK EXCEL / CSV + PHOTO AUTO-MATCH GENERATOR -->
+  <dialog id="dlgCsv" style="width:min(680px, calc(100vw - 20px));">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>📊 Bulk Excel / CSV + Photo Generator</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Step 1: Target Order & Template -->
+        <div class="card-box" style="padding:12px;background:var(--surface-2);">
+          <strong style="font-size:13px;display:block;margin-bottom:8px;">Step 1: Order & Template Chuno</strong>
+          <div class="form-grid two">
+            <div class="field">
+              <label>Order Target</label>
+              <select id="bulkTargetMode">
+                <option value="new">Create New Order</option>
+                <option value="existing">Add to Existing Order</option>
+              </select>
+            </div>
+            <div class="field" id="bulkExistingWrap" style="display:none;">
+              <label>Select Order</label>
+              <select id="bulkExistingProject"></select>
+            </div>
+            <div class="field" id="bulkCatWrap">
+              <label>Category</label>
+              <select id="bulkNewCat">
+                <option value="school">School</option>
+                <option value="college">College</option>
+                <option value="company">Company / Staff</option>
+                <option value="event">Event / Pass</option>
+              </select>
+            </div>
+          </div>
+          <div id="bulkNewFields" class="form-grid two" style="margin-top:8px;">
+            <div class="field">
+              <label>Order Name *</label>
+              <input type="text" id="bulkOrderName" placeholder="e.g. Kendriya Vidyalaya 2026" />
+            </div>
+            <div class="field">
+              <label>Org Name (On Card) *</label>
+              <input type="text" id="bulkOrgName" placeholder="e.g. KENDRIYA VIDYALAYA" />
+            </div>
+            <div class="field" style="grid-column:1 / -1;">
+              <label>Select ID Card Template</label>
+              <select id="bulkTemplateSelect"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Upload Excel / CSV Sheet -->
+        <div class="card-box" style="padding:12px;">
+          <strong style="font-size:13px;display:block;margin-bottom:6px;">Step 2: Excel (.xlsx) ya CSV Sheet Upload Karein</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📄 Upload .xlsx / .csv
+              <input type="file" id="csvFileInput" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
+            </label>
+            <a class="btn btn-secondary btn-sm" href="/static/samples/sample_school_bulk.xlsx" download="sample_school_bulk.xlsx" style="text-decoration:none;">Download Sample Excel (.xlsx)</a>
+            <a class="btn btn-secondary btn-sm" href="/static/samples/sample_school_photos.zip" download="sample_school_photos.zip" style="text-decoration:none;">Download Sample Photos (.zip)</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDownloadSampleCsv">Download Sample CSV</button>
+          </div>
+          <div id="csvPreviewBox" style="font-size:12.5px;color:var(--muted);margin-top:8px;"></div>
+          <div id="bulkColumnMapper" class="form-grid two hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"></div>
+        </div>
+
+        <!-- Step 3: Bulk Photos Auto-Match -->
+        <div id="bulkPhotoSection" class="card-box hidden" style="padding:12px;">
+          <strong style="font-size:13px;display:block;margin-bottom:4px;">Step 3: Bulk Photos Attach & Auto-Match</strong>
+          <p style="margin:0 0 8px;font-size:12px;color:var(--muted);">
+            Photos ka naam <strong>Roll No / Emp ID</strong> (jaise <code>101.jpg</code>), <strong>Student Name</strong>, ya Excel ke Photo column se automatically match ho jayega!
+          </p>
+          <div class="form-grid two" style="margin-bottom:8px;">
+            <div class="field">
+              <label>Photo Matching Rule</label>
+              <select id="bulkPhotoMatchMode">
+                <option value="smart">Smart Auto-Match (ID / Filename / Name)</option>
+                <option value="serial">Serial Order (1st photo → 1st row)</option>
+              </select>
+            </div>
+            <div class="field" style="justify-content:flex-end;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  🖼️ Select Photos (Multiple)
+                  <input type="file" id="bulkPhotosInput" accept="image/*" multiple class="hidden" />
+                </label>
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  📦 Upload Photos ZIP
+                  <input type="file" id="bulkPhotosZipInput" accept=".zip,application/zip" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="bulkMatchStats" style="font-size:12.5px;font-weight:700;margin-bottom:8px;"></div>
+          <div id="bulkMatchList" class="person-list" style="max-height:220px;overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Close</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmCsv" disabled>⚡ Generate All ID Cards</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: EXPORT / PRINT SHOP -->
+  <dialog id="dlgExport">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>Export for Print Shop</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid two">
+          <div class="field">
+            <label>Which Cards?</label>
+            <select id="expStatusFilter">
+              <option value="approved">Approved Only (Recommended)</option>
+              <option value="all">All Cards (incl. Pending)</option>
+              <option value="printed">Already Printed (Reprint)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Print Layout</label>
+            <select id="expLayout">
+              <option value="a4_auto">A4 Sheet Auto (9 Portrait / 10 Landscape)</option>
+              <option value="a4_8_tray">A4 PVC Die-Cut Tray (8 Cards / Page)</option>
+              <option value="cr80_single">Single CR80 Card (Evolis / Zebra)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label>Back Side</label>
+            <select id="expIncludeBack">
+              <option value="1">Include Front + Back</option>
+              <option value="0">Front Side Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Start Slot on A4 (Save Partial Sheet)</label>
+            <input type="number" id="expStartSlot" min="1" max="10" value="1" />
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+          <label><input type="checkbox" id="expMirrorBack" checked /> Mirror Back Columns (Duplex A4)</label>
+          <label><input type="checkbox" id="expCropMarks" checked /> Corner Crop Marks</label>
+        </div>
+
+        <div id="expProgressWrap" class="hidden">
+          <div id="expProgressText" style="font-size:12.5px;margin-bottom:6px;font-weight:600;">Preparing 300 DPI PDF...</div>
+          <div class="progress-bar-wrap"><div class="progress-bar-fill" id="expProgressBar"></div></div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          <button type="button" class="btn btn-primary btn-block" id="btnDownloadPdf">⬇️ Download 300 DPI Print PDF</button>
+          <button type="button" class="btn btn-success btn-block hidden" id="btnSharePdf">📤 Share PDF (WhatsApp / Print Shop)</button>
+          <button type="button" class="btn btn-secondary btn-block" id="btnDownloadCorelZip">📦 Download CorelDRAW ZIP (CSV + Named Photos)</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: CARD LIVE PREVIEW (3D FLIP) -->
+  <dialog id="dlgPreviewCard">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3 id="prevCardTitle">Card Preview</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body preview-stage">
+        <div class="flip-scene">
+          <div id="flipCardBox" class="flip-card" title="Tap card to flip">
+            <div class="flip-face front">
+              <canvas id="modalFrontCanvas" class="preview-canvas"></canvas>
+            </div>
+            <div class="flip-face back">
+              <canvas id="modalBackCanvas" class="preview-canvas"></canvas>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnFlipModalCard">↻ Flip Front / Back</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" id="btnDownloadSinglePng">Download 300 DPI PNG</button>
+        <button type="button" class="btn btn-secondary" id="btnPrintSingleFromModal">Export Single CR80 PDF</button>
+        <button type="button" class="btn btn-primary" data-close>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: LANGUAGE SELECTOR (INDIAN + GLOBAL) -->
+  <dialog id="dlgLanguages">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>🌐 Select App Language</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="search" id="langSearchInput" class="search-input" placeholder="Search Hindi, Tamil, Marathi, English, Spanish, Arabic..." />
+        <div id="langListContainer" class="lang-list"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: EDIT PROFILE & PHOTO -->
+  <dialog id="dlgEditProfile">
+    <form method="dialog" class="modal-wrap" id="formEditProfile">
+      <div class="modal-head">
+        <h3>👤 Edit Profile &amp; Picture</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div class="settings-avatar-wrap" style="width:72px;height:72px;cursor:default;">
+            <span id="editProfFallback">Z</span>
+            <img id="editProfPreviewImg" class="hidden" alt="Avatar" />
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📷 Change Profile Picture
+              <input type="file" id="editProfPhotoInput" accept="image/*" class="hidden" />
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRemoveProfPhoto">Remove Photo</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Your Name *</label>
+          <input type="text" id="editProfName" required placeholder="e.g. Pooja Singh" />
+        </div>
+        <div class="field">
+          <label>Studio / Shop Name</label>
+          <input type="text" id="editProfBiz" placeholder="e.g. ZeroInk Print Hub" />
+        </div>
+        <div class="form-grid two">
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="editProfEmail" placeholder="you@gmail.com" />
+          </div>
+          <div class="field">
+            <label>Mobile Number</label>
+            <input type="tel" id="editProfPhone" placeholder="9876543210" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Profile</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: GOOGLE / APPLE / PROFILE SIGN-IN -->
+  <dialog id="dlgAuthConnect">
+    <form method="dialog" class="modal-wrap" id="formAuthConnect">
+      <div class="modal-head">
+        <h3 id="authConnectTitle">Continue with Account</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="authConnectSub" style="margin:0;font-size:12.5px;color:var(--muted);">Enter or confirm your account details to continue smoothly on ZeroInk.</p>
+        <input type="hidden" id="authProviderInput" value="google" />
+        <div class="field">
+          <label>Display Name *</label>
+          <input type="text" id="authNameInput" required placeholder="Your Full Name" />
+        </div>
+        <div class="field">
+          <label id="authEmailLabel">Google / Apple Email *</label>
+          <input type="email" id="authEmailInput" required placeholder="name@gmail.com" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnAuthSubmit">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: DELETE ACCOUNT CONFIRM -->
+  <dialog id="dlgDeleteAccount">
+    <form method="dialog" class="modal-wrap" id="formDeleteAccount">
+      <div class="modal-head">
+        <h3 style="color:var(--danger);">🗑️ Delete Account</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close>✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0;font-size:13px;">Are you sure you want to delete your ZeroInk profile &amp; sign out?</p>
+        <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;cursor:pointer;">
+          <input type="checkbox" id="chkWipeAllData" style="width:auto;" />
+          <span>Also delete all saved Orders, Photos &amp; Custom Templates</span>
+        </label>
+        <div class="field">
+          <label>Type <strong>DELETE</strong> to confirm</label>
+          <input type="text" id="deleteConfirmInput" placeholder="DELETE" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="submit" class="btn btn-danger">Confirm Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/js/qrcode.js"></script>
+  <script src="/static/js/templates.js"></script>
+  <script src="/static/js/card-renderer.js"></script>
+  <script src="/static/js/pdf-builder.js"></script>
+  <script src="/static/js/validators.js?v=22"></script>
+  <script src="/static/js/i18n.js?v=22"></script>
+  <script src="/static/js/app.js?v=22"></script>
+</body>
+</html>

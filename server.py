@@ -107,6 +107,9 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path.startswith("/form/"):
             self._serve_static("public-form.html")
             return
+        if path.startswith("/verify/"):
+            self._serve_static("verify.html")
+            return
         if path in ("/privacy", "/privacy-policy"):
             self._serve_static("privacy.html")
             return
@@ -156,6 +159,31 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/cards/search":
             q = qs.get("q", [""])[0]
             self._send_json({"cards": db.search_all_cards(q)})
+            return
+
+        m = re.fullmatch(r"/api/public/card/([^/]+)", path)
+        if m:
+            card = db.get_card(m.group(1))
+            if not card:
+                self._send_json({"error": "Card not found"}, 404)
+                return
+            proj = db.get_project(card["project_id"])
+            if not proj:
+                self._send_json({"error": "Project not found"}, 404)
+                return
+            pub_proj = {
+                "name": proj["name"],
+                "org_name": proj["org_name"],
+                "org_subtitle": proj["org_subtitle"],
+                "org_phone": proj["org_phone"],
+                "org_address": proj["org_address"],
+                "accent_color": proj["accent_color"],
+                "secondary_color": proj["secondary_color"],
+                "logo_data": proj["logo_data"],
+                "fields": proj["fields"],
+                "back_fields": proj["back_fields"],
+            }
+            self._send_json({"card": card, "project": pub_proj})
             return
 
         m = re.fullmatch(r"/api/projects/([^/]+)", path)

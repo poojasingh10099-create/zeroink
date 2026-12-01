@@ -189,11 +189,30 @@
     };
   }
 
-  async function renderCardJpeg(project, card, side, rotate90 = false) {
+  function drawProofDraftWatermark(canvas) {
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-0.48);
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.085)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(220, 38, 38, 0.24)";
+    ctx.fillText("DRAFT - CHECK SPELLING", 0, -Math.round(h * 0.14));
+    ctx.fillText("PROOF ONLY", 0, Math.round(h * 0.14));
+    ctx.restore();
+  }
+
+  async function renderCardJpeg(project, card, side, rotate90 = false, proofWatermark = false) {
     const canvas = document.createElement("canvas");
     await global.CardRenderer.renderCardFace(canvas, project, card, side, 1);
 
     let target = canvas;
+    if (proofWatermark) {
+      drawProofDraftWatermark(target);
+    }
     if (rotate90) {
       const rot = document.createElement("canvas");
       rot.width = canvas.height;
@@ -215,7 +234,7 @@
 
   async function generatePrintPdf(project, cards, options = {}, onProgress = null) {
     const {
-      layout = "a4_auto",     // "a4_auto" | "a4_8_tray" | "cr80_single"
+      layout = "a4_auto",     // "a4_auto" | "a4_8_tray" | "cr80_single" | "a4_proof"
       includeBack = true,
       mirrorBack = true,
       cropMarks = true,
@@ -225,9 +244,11 @@
     if (!cards.length) throw new Error("No cards selected to export");
 
     const orientation = project.orientation || "portrait";
+    const isProof = layout === "a4_proof";
+    const effectiveLayout = isProof ? "a4_auto" : layout;
     const pages = [];
 
-    if (layout === "cr80_single") {
+    if (effectiveLayout === "cr80_single") {
       const wMm = orientation === "portrait" ? 53.98 : 85.6;
       const hMm = orientation === "portrait" ? 85.6 : 53.98;
       const wPt = wMm * MM_TO_PT;
@@ -235,7 +256,7 @@
 
       for (let i = 0; i < cards.length; i++) {
         if (onProgress) onProgress(i + 1, cards.length, `Rendering card ${i + 1} of ${cards.length}...`);
-        const front = await renderCardJpeg(project, cards[i], "front", false);
+        const front = await renderCardJpeg(project, cards[i], "front", false, false);
         pages.push({
           widthPt: wPt,
           heightPt: hPt,
@@ -243,7 +264,7 @@
           vectorOps: "",
         });
         if (includeBack) {
-          const back = await renderCardJpeg(project, cards[i], "back", false);
+          const back = await renderCardJpeg(project, cards[i], "back", false, false);
           pages.push({
             widthPt: wPt,
             heightPt: hPt,
@@ -256,7 +277,7 @@
     }
 
     // A4 Sheet Grid
-    const cfg = getGridConfig(layout, orientation);
+    const cfg = getGridConfig(effectiveLayout, orientation);
     const pageWPt = cfg.pageWmm * MM_TO_PT;
     const pageHPt = cfg.pageHmm * MM_TO_PT;
     const cardWPt = cfg.cardWmm * MM_TO_PT;
@@ -292,14 +313,14 @@
         const xPt = marginXPt + col * (cardWPt + gapXPt);
         const yPt = marginYPt + row * (cardHPt + gapYPt);
 
-        const front = await renderCardJpeg(project, card, "front", cfg.rotatePortraitToLandscape);
+        const front = await renderCardJpeg(project, card, "front", cfg.rotatePortraitToLandscape, isProof);
         frontImgs.push({ xPt, yPt, wPt: cardWPt, hPt: cardHPt, ...front });
         if (cropMarks) frontOps += cropMarksOps(xPt, yPt, cardWPt, cardHPt, pageHPt);
 
         if (includeBack) {
           const bCol = mirrorBack ? cfg.cols - 1 - col : col;
           const bxPt = marginXPt + bCol * (cardWPt + gapXPt);
-          const back = await renderCardJpeg(project, card, "back", cfg.rotatePortraitToLandscape);
+          const back = await renderCardJpeg(project, card, "back", cfg.rotatePortraitToLandscape, isProof);
           backImgs.push({ xPt: bxPt, yPt, wPt: cardWPt, hPt: cardHPt, ...back });
           if (cropMarks) backOps += cropMarksOps(bxPt, yPt, cardWPt, cardHPt, pageHPt);
         }
@@ -316,5 +337,65 @@
     return buildPdfFromPages(pages);
   }
 
-  global.PdfBuilder = { generatePrintPdf };
+  async function generatePassportSheetPdf(photoDataUrl, options = {}) {
+    if (!photoDataUrl) throw new Error("No photo available for passport sheet");
+    const sheet = options.sheet === "a4" ? "a4" : "4x6";
+    // Load image into high-res canvas (413 x 531 px = 35x45mm @ 300 DPI)
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("Could not load photo for passport sheet"));
+      im.src = photoDataUrl;
+    });
+    const pw = 413;
+    const ph = 531;
+    const c = document.createElement("canvas");
+    c.width = pw;
+    c.height = ph;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, pw, ph);
+    // Cover-crop onto 35x45 aspect
+    const scale = Math.max(pw / img.naturalWidth, ph / img.naturalHeight);
+    const dw = img.naturalWidth * scale;
+    const dh = img.naturalHeight * scale;
+    ctx.drawImage(img, (pw - dw) / 2, (ph - dh) / 2, dw, dh);
+    // Thin neutral hairline inside edge
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, pw - 1, ph - 1);
+
+    const jpegBytes = dataUrlToJpegBytes(c.toDataURL("image/jpeg", 0.95));
+
+    // Sheet geometry
+    const cfg = sheet === "a4"
+      ? { pageWmm: 210, pageHmm: 297, cols: 5, rows: 6, photoWmm: 35, photoHmm: 45, gapXmm: 4, gapYmm: 3.5 }
+      : { pageWmm: 152.4, pageHmm: 101.6, cols: 4, rows: 2, photoWmm: 35, photoHmm: 45, gapXmm: 2.5, gapYmm: 3.2 };
+
+    const pageWPt = cfg.pageWmm * MM_TO_PT;
+    const pageHPt = cfg.pageHmm * MM_TO_PT;
+    const wPt = cfg.photoWmm * MM_TO_PT;
+    const hPt = cfg.photoHmm * MM_TO_PT;
+    const gxPt = cfg.gapXmm * MM_TO_PT;
+    const gyPt = cfg.gapYmm * MM_TO_PT;
+    const gridW = cfg.cols * wPt + (cfg.cols - 1) * gxPt;
+    const gridH = cfg.rows * hPt + (cfg.rows - 1) * gyPt;
+    const mxPt = (pageWPt - gridW) / 2;
+    const myPt = (pageHPt - gridH) / 2;
+
+    const images = [];
+    let ops = "";
+    for (let r = 0; r < cfg.rows; r++) {
+      for (let col = 0; col < cfg.cols; col++) {
+        const xPt = mxPt + col * (wPt + gxPt);
+        const yPt = myPt + r * (hPt + gyPt);
+        images.push({ xPt, yPt, wPt, hPt, pxW: pw, pxH: ph, jpegBytes });
+        ops += cropMarksOps(xPt, yPt, wPt, hPt, pageHPt);
+      }
+    }
+
+    return buildPdfFromPages([{ widthPt: pageWPt, heightPt: pageHPt, images, vectorOps: ops }]);
+  }
+
+  global.PdfBuilder = { generatePrintPdf, generatePassportSheetPdf };
 })(window);

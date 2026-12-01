@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -e
+CONTENTS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+APP_CODE="$CONTENTS_DIR/Resources/app"
+DATA_DIR="$HOME/Library/Application Support/ZeroInk"
+mkdir -p "$DATA_DIR"
+
+PORT=8799
+URL="http://127.0.0.1:${PORT}"
+
+if ! /usr/bin/curl -sf "${URL}/api/health" >/dev/null 2>&1; then
+  cd "$APP_CODE"
+  export PORT
+  export ZEROINK_DATA_DIR="$DATA_DIR"
+  nohup /usr/bin/python3 "$APP_CODE/server.py" >"$DATA_DIR/zeroink.log" 2>&1 &
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if /usr/bin/curl -sf "${URL}/api/health" >/dev/null 2>&1; then
+      break
+    fi
+    /bin/sleep 0.25
+  done
+fi
+
+if [ -d "/Applications/Google Chrome.app" ]; then
+  /usr/bin/open -na "Google Chrome" --args --app="${URL}"
+elif [ -d "/Applications/Microsoft Edge.app" ]; then
+  /usr/bin/open -na "Microsoft Edge" --args --app="${URL}"
+else
+  /usr/bin/open "${URL}"
+fi

@@ -116,6 +116,21 @@
     switchTab("projects");
   });
 
+  function getSampleAvatarSvg(tpl, idx = 0) {
+    const pal = [
+      { bg: "#dbeafe", shirt: "#1e40af", skin: "#f5c6a5", hair: "#1e293b" },
+      { bg: "#ede9fe", shirt: "#5b21b6", skin: "#eab38f", hair: "#292524" },
+      { bg: "#d1fae5", shirt: "#065f46", skin: "#f1c29b", hair: "#0f172a" },
+      { bg: "#fee2e2", shirt: "#991b1b", skin: "#e0a984", hair: "#1c1917" },
+    ][idx % 4];
+    const isFemale = /ananya|priya|sneha|meera|kavya|dr\.|nurse/i.test(tpl?.sample_name || "");
+    const hairSvg = isFemale
+      ? `<path d="M22 44c0-18 10-28 28-28s28 10 28 28v18c0 4-5 4-7 0V42c-4-7-11-11-21-11s-17 4-21 11v20c-2 4-7 4-7 0V44z" fill="${pal.hair}"/>`
+      : `<path d="M26 37c1-13 11-21 24-21 12 0 22 8 24 21-4-6-13-10-24-10s-20 4-24 10z" fill="${pal.hair}"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120"><rect width="100" height="120" fill="${pal.bg}"/><path d="M16 120c3-24 16-36 34-36s31 12 34 36z" fill="${pal.shirt}"/><path d="M44 84h12l-2 22h-8z" fill="#ffffff" opacity="0.88"/><circle cx="50" cy="48" r="21" fill="${pal.skin}"/>${hairSvg}<circle cx="43" cy="48" r="2.2" fill="#0f172a"/><circle cx="57" cy="48" r="2.2" fill="#0f172a"/><path d="M44 58q6 4 12 0" stroke="#9a3412" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+
   function renderHomeTemplateStrip() {
     const strip = $("homeTemplateStrip");
     if (!strip) return;
@@ -125,7 +140,7 @@
       ...builtIn.slice(0, 6),
     ];
     strip.innerHTML = "";
-    previewList.forEach((tpl) => {
+    previewList.forEach((tpl, idx) => {
       const card = document.createElement("div");
       card.className = "home-tpl-card";
       card.innerHTML = `<canvas></canvas><span>${esc(tpl.name)}</span>`;
@@ -157,7 +172,7 @@
         card_code: tpl.sample_code || "101",
         full_name: tpl.sample_name || "AARAV SHARMA",
         fields: { f1: (tpl.category || "ID").toUpperCase(), f2: "98765 43210" },
-        photo_data: "",
+        photo_data: getSampleAvatarSvg(tpl, idx),
       };
       window.CardRenderer.renderCardFace(card.querySelector("canvas"), fakeProj, fakeCard, "front", 0.2);
     });
@@ -689,14 +704,108 @@
   });
 
   // Photo Cropper Logic
+  function syncCropBgPills() {
+    const mode = (state.crop && state.crop.bgMode) || "original";
+    $("cropBgPills")?.querySelectorAll(".crop-bg-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.cropbg === mode);
+    });
+  }
+
+  function applyStudioBackdropMatte(ctx, w, h, bgMode) {
+    if (!bgMode || bgMode === "original") return;
+    const targetRgb = bgMode === "blue" ? [219, 234, 254] : [255, 255, 255];
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    // Sample median border pixels from top corners + side top margins to detect current wall/backdrop color
+    const samples = [];
+    const pts = [
+      [4, 4], [14, 6], [w - 5, 4], [w - 15, 6],
+      [6, Math.round(h * 0.16)], [w - 7, Math.round(h * 0.16)],
+      [Math.round(w * 0.22), 5], [Math.round(w * 0.78), 5],
+    ];
+    for (const [sx, sy] of pts) {
+      const idx = (Math.min(h - 1, Math.max(0, sy)) * w + Math.min(w - 1, Math.max(0, sx))) * 4;
+      samples.push([d[idx], d[idx + 1], d[idx + 2]]);
+    }
+    const rWall = samples.reduce((a, p) => a + p[0], 0) / samples.length;
+    const gWall = samples.reduce((a, p) => a + p[1], 0) / samples.length;
+    const bWall = samples.reduce((a, p) => a + p[2], 0) / samples.length;
+
+    const cx = w * 0.5;
+    const cyFace = h * 0.43;
+    const cyTorso = h * 0.85;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // Protect core center face oval and lower shirt silhouette from background erosion
+        const fDx = (x - cx) / (w * 0.23);
+        const fDy = (y - cyFace) / (h * 0.25);
+        const inCoreFace = fDx * fDx + fDy * fDy < 1;
+        const tDx = (x - cx) / (w * 0.34);
+        const tDy = (y - cyTorso) / (h * 0.26);
+        const inCoreTorso = y > h * 0.62 && (tDx * tDx + tDy * tDy < 1);
+        if (inCoreFace || inCoreTorso) continue;
+
+        const i = (y * w + x) * 4;
+        const dr = d[i] - rWall;
+        const dg = d[i + 1] - gWall;
+        const db = d[i + 2] - bWall;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (dist < 62) {
+          const blend = dist < 34 ? 1 : (62 - dist) / 28;
+          d[i] = Math.round(d[i] * (1 - blend) + targetRgb[0] * blend);
+          d[i + 1] = Math.round(d[i + 1] * (1 - blend) + targetRgb[1] * blend);
+          d[i + 2] = Math.round(d[i + 2] * (1 - blend) + targetRgb[2] * blend);
+        }
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  function buildCroppedPortraitCanvas(outW, outH, withGuides = false) {
+    const out = document.createElement("canvas");
+    out.width = outW;
+    out.height = outH;
+    const ctx = out.getContext("2d");
+    const c = $("cropCanvas");
+    ctx.fillStyle = state.crop.bgMode === "blue" ? "#dbeafe" : "#ffffff";
+    ctx.fillRect(0, 0, outW, outH);
+    const img = state.cropImg;
+    if (!img) return out;
+    const base = Math.max(outW / img.width, outH / img.height);
+    const s = base * state.crop.scale;
+    const ratio = outW / c.width;
+    const dw = img.width * s;
+    const dh = img.height * s;
+    ctx.save();
+    ctx.filter = `brightness(${state.crop.bright}%)`;
+    ctx.drawImage(img, (outW - dw) / 2 + state.crop.x * ratio, (outH - dh) / 2 + state.crop.y * ratio, dw, dh);
+    ctx.restore();
+
+    applyStudioBackdropMatte(ctx, outW, outH, state.crop.bgMode);
+
+    if (withGuides) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(29, 78, 216, 0.45)";
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(outW / 2, outH * 0.44, 78, 102, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return out;
+  }
+
   function openCropperFromDataUrl(dataUrl, target) {
     const img = new Image();
     img.onload = () => {
       state.cropTarget = target;
       state.cropImg = img;
-      state.crop = { x: 0, y: 0, scale: 1, bright: 100, dragging: false, lx: 0, ly: 0 };
+      state.crop = { x: 0, y: 0, scale: 1, bright: 100, bgMode: "original", dragging: false, lx: 0, ly: 0 };
       $("cropZoom").value = 1;
       $("cropBright").value = 100;
+      syncCropBgPills();
       drawCropCanvas();
       $("dlgCrop").showModal();
     };
@@ -714,27 +823,9 @@
     if (!state.cropImg) return;
     const c = $("cropCanvas");
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    const img = state.cropImg;
-    const base = Math.max(c.width / img.width, c.height / img.height);
-    const s = base * state.crop.scale;
-    const dw = img.width * s;
-    const dh = img.height * s;
-    ctx.save();
-    ctx.filter = `brightness(${state.crop.bright}%)`;
-    ctx.drawImage(img, (c.width - dw) / 2 + state.crop.x, (c.height - dh) / 2 + state.crop.y, dw, dh);
-    ctx.restore();
-
-    // Subtle passport guide oval
-    ctx.save();
-    ctx.strokeStyle = "rgba(29, 78, 216, 0.45)";
-    ctx.setLineDash([6, 4]);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(c.width / 2, c.height * 0.44, 78, 102, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    const rendered = buildCroppedPortraitCanvas(c.width, c.height, true);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(rendered, 0, 0);
   }
 
   // ================= WHATSAPP-STYLE LIVE CAMERA + GALLERY =================
@@ -1491,21 +1582,40 @@
     toast("Auto Neat & Clean applied!");
   });
 
+  $("cropBgPills")?.querySelectorAll(".crop-bg-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      if (!state.crop) return;
+      state.crop.bgMode = pill.dataset.cropbg || "original";
+      syncCropBgPills();
+      drawCropCanvas();
+    });
+  });
+
+  async function exportPassportSheetFromCropper(sheetType) {
+    if (!state.cropImg) return toast("Pick a photo first!");
+    const out = buildCroppedPortraitCanvas(480, 576, false);
+    const url = out.toDataURL("image/jpeg", 0.94);
+    const blob = await window.PdfBuilder.generatePassportSheetPdf(url, { sheet: sheetType });
+    downloadBlob(
+      blob,
+      sheetType === "a4" ? "ZeroInk_Passport_A4_30up.pdf" : "ZeroInk_Passport_4x6_8up.pdf"
+    );
+    toast(sheetType === "a4" ? "Passport A4 (30 photos) PDF downloaded!" : "Passport 4×6 (8 photos) PDF downloaded!");
+  }
+
+  $("btnCropPassport4x6")?.addEventListener("click", () => exportPassportSheetFromCropper("4x6"));
+  $("btnCropPassportA4")?.addEventListener("click", () => exportPassportSheetFromCropper("a4"));
+
+  $("printHubPassportInput")?.addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    openCropperFromFile(f, "passport");
+    toast("Adjust framing, optionally clean backdrop, then click 4×6 or A4 Passport PDF!");
+  });
+
   $("btnApplyCrop").addEventListener("click", () => {
-    const out = document.createElement("canvas");
-    out.width = 480;
-    out.height = 576; // 5:6 passport ratio
-    const octx = out.getContext("2d");
-    octx.fillStyle = "#ffffff";
-    octx.fillRect(0, 0, out.width, out.height);
-    const img = state.cropImg;
-    const base = Math.max(out.width / img.width, out.height / img.height);
-    const s = base * state.crop.scale;
-    const ratio = out.width / cropCanvas.width;
-    const dw = img.width * s;
-    const dh = img.height * s;
-    octx.filter = `brightness(${state.crop.bright}%)`;
-    octx.drawImage(img, (out.width - dw) / 2 + state.crop.x * ratio, (out.height - dh) / 2 + state.crop.y * ratio, dw, dh);
+    const out = buildCroppedPortraitCanvas(480, 576, false);
     const url = out.toDataURL("image/jpeg", 0.92);
 
     if (state.cropTarget === "card") {
@@ -2063,12 +2173,20 @@
     state.previewCard = { project, card };
     $("flipCardBox").classList.remove("is-flipped");
     $("prevCardTitle").textContent = `${card.full_name} (${card.card_code || "No ID"})`;
+    const canVerify = Boolean(card && card.id && !String(card.id).startsWith("sample") && card.id !== "studio_preview");
+    $("btnOpenVerifyPass")?.classList.toggle("hidden", !canVerify);
     $("dlgPreviewCard").showModal();
     await Promise.all([
       window.CardRenderer.renderCardFace($("modalFrontCanvas"), project, card, "front", 0.5),
       window.CardRenderer.renderCardFace($("modalBackCanvas"), project, card, "back", 0.5),
     ]);
   }
+
+  $("btnOpenVerifyPass")?.addEventListener("click", () => {
+    if (!state.previewCard || !state.previewCard.card || !state.previewCard.card.id) return;
+    const base = (API_BASE || location.origin).replace(/\/+$/, "");
+    window.open(`${base}/verify/${encodeURIComponent(state.previewCard.card.id)}`, "_blank", "noopener");
+  });
 
   $("flipCardBox").addEventListener("click", () => {
     $("flipCardBox").classList.toggle("is-flipped");
@@ -2569,7 +2687,7 @@
     }
 
     const items = tplGalleryCat === "all" ? list : list.filter((t) => t.category === tplGalleryCat);
-    items.forEach((tpl) => {
+    items.forEach((tpl, tplIdx) => {
       const cardEl = document.createElement("div");
       cardEl.className = "tpl-item" + (activeGalleryTplId === tpl.id ? " active" : "");
       cardEl.style.setProperty("--i", idxCounter++);
@@ -2596,7 +2714,7 @@
         card_code: tpl.sample_code,
         full_name: tpl.sample_name,
         fields: { f1: tpl.category.toUpperCase(), f2: "98765 43210", f3: "B+" },
-        photo_data: "",
+        photo_data: getSampleAvatarSvg(tpl, tplIdx),
       };
       window.CardRenderer.renderCardFace(thumbCanvas, fakeProj, fakeCard, "front", 0.24);
     });
@@ -2675,9 +2793,11 @@
     if (p.sign_data) {
       $("desSignThumb").src = p.sign_data;
       $("btnClearSign").classList.remove("hidden");
+      $("btnCleanSignPaper")?.classList.remove("hidden");
     } else {
       $("desSignThumb").removeAttribute("src");
       $("btnClearSign").classList.add("hidden");
+      $("btnCleanSignPaper")?.classList.add("hidden");
     }
     const EMPTY_PHOTO_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 96'%3E%3Crect width='80' height='96' fill='%23e2e8f0'/%3E%3Ccircle cx='40' cy='34' r='16' fill='%2394a3b8'/%3E%3Cpath d='M16 84c2-16 14-24 24-24s22 8 24 24' fill='%2394a3b8'/%3E%3C/svg%3E";
     if (state.sampleDesignerPhoto) {
@@ -2779,6 +2899,7 @@
     $("layTextY").value = lay.text_y ?? defLay.text_y;
     $("desShowIdPill").checked = lay.show_id_pill !== false;
     $("desShowFooter").checked = lay.show_footer !== false;
+    if ($("desShowBarcode")) $("desShowBarcode").checked = Boolean(lay.show_barcode);
 
     const curTAlign = lay.text_align || defLay.text_align;
     $("textAlignGroup")?.querySelectorAll("button").forEach((b) => {
@@ -2894,11 +3015,12 @@
       text_y: Number($("layTextY").value),
       show_id_pill: $("desShowIdPill").checked,
       show_footer: $("desShowFooter").checked,
+      show_barcode: Boolean($("desShowBarcode")?.checked),
       layers: Array.isArray(prev.layers) ? prev.layers : [],
     };
   }
 
-  ["desOrgName", "desOrgSub", "desCategory", "desOrientation", "desStyle", "desPhotoShape", "desBgPattern", "desFontFamily", "desFontScale", "desBadgeText", "desLanyardHole", "desShowQr", "desAccent", "desSecondary", "desCardBg", "desTextColor", "desPhone", "desAddress", "desTerms", "desUseCustomBg", "desCardWmm", "desCardHmm", "layPhotoBorder", "desShowIdPill", "desShowFooter"].forEach((id) => {
+  ["desOrgName", "desOrgSub", "desCategory", "desOrientation", "desStyle", "desPhotoShape", "desBgPattern", "desFontFamily", "desFontScale", "desBadgeText", "desLanyardHole", "desShowQr", "desAccent", "desSecondary", "desCardBg", "desTextColor", "desPhone", "desAddress", "desTerms", "desUseCustomBg", "desCardWmm", "desCardHmm", "layPhotoBorder", "desShowIdPill", "desShowFooter", "desShowBarcode"].forEach((id) => {
     const el = $(id);
     if (!el) return;
     el.addEventListener("input", () => {
@@ -3085,6 +3207,73 @@
     state.designerProject.logo_data = "";
     syncDesignerAssetThumbs();
     renderDesignerPreview();
+  });
+
+  function cleanSignaturePaperDataUrl(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => {
+        const w = Math.min(720, im.naturalWidth || 400);
+        const h = Math.max(40, Math.round((w / (im.naturalWidth || w)) * (im.naturalHeight || 160)));
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(im, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+          const sat = maxC - minC;
+          if (luma > 182 && sat < 38) {
+            d[i + 3] = 0;
+          } else if (luma > 145 && sat < 30) {
+            d[i + 3] = Math.round(((182 - luma) / 37) * d[i + 3]);
+          } else {
+            // Crisp dark ink boost
+            d[i] = Math.max(0, Math.round(r * 0.78));
+            d[i + 1] = Math.max(0, Math.round(g * 0.78));
+            d[i + 2] = Math.max(0, Math.round(b * 0.85));
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+        resolve(c.toDataURL("image/png"));
+      };
+      im.onerror = () => reject(new Error("Could not clean signature image"));
+      im.src = dataUrl;
+    });
+  }
+
+  $("btnCleanSignPaper")?.addEventListener("click", async () => {
+    const p = state.designerProject;
+    if (!p || !p.sign_data) return;
+    try {
+      pushStudioHistory();
+      p.sign_data = await cleanSignaturePaperDataUrl(p.sign_data);
+      syncDesignerAssetThumbs();
+      renderDesignerPreview();
+      toast("Paper background removed! Transparent ink signature ready.");
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+
+  $("btnStudioDarkMat")?.addEventListener("click", () => {
+    const st = $("designerPreviewStage");
+    if (!st) return;
+    const isDark = st.classList.toggle("dark-mat");
+    $("btnStudioDarkMat").textContent = isDark ? "☀️ Light Mat" : "🌙 Dark Mat";
+  });
+
+  $("studioZoomSelect")?.addEventListener("change", (e) => {
+    const wrap = document.querySelector("#designerPreviewStage .preview-canvas-wrap");
+    if (!wrap) return;
+    const z = Number(e.target.value) || 1;
+    wrap.classList.add("zoomed-stage");
+    wrap.style.transform = z === 1 ? "" : `scale(${z})`;
+    wrap.style.marginBottom = z > 1 ? `${Math.round((z - 1) * 320)}px` : "";
   });
 
   $("btnClearSign").addEventListener("click", () => {

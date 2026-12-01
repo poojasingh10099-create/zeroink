@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Submit ID Card Details</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=21" />
+  <style>
+    .pub-wrap { max-width: 540px; margin: 16px auto; padding: 0 12px 40px; }
+    .pub-header {
+      border-radius: 16px;
+      padding: 18px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .pub-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      background: #fff;
+      object-fit: contain;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="pub-wrap">
+    <div id="pubHeader" class="pub-header" style="background:#1d4ed8;">
+      <img id="pubLogo" class="pub-logo hidden" alt="Logo" />
+      <div>
+        <h2 id="pubOrgName" style="margin:0;font-size:18px;">Loading Form...</h2>
+        <small id="pubOrgSub" style="opacity:0.88;"></small>
+      </div>
+    </div>
+
+    <div id="pubCardBox" class="card-box">
+      <form id="pubForm" class="form-grid">
+        <div class="field">
+          <label>Passport Photo * (Face clearly visible)</label>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <img id="pubPhotoPreview" class="person-thumb" style="width:76px;height:96px;" alt="Photo" />
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📷 Camera
+              <input type="file" id="pubPhotoCamInput" accept="image/*" capture="user" class="hidden" />
+            </label>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              🖼️ Gallery
+              <input type="file" id="pubPhotoInput" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ID / Roll / Employee No</label>
+          <input type="text" id="pubCode" placeholder="e.g. Roll No or Emp ID" />
+        </div>
+        <div class="field">
+          <label>Full Name (as printed on ID card) *</label>
+          <input type="text" id="pubName" required placeholder="Enter full name carefully" />
+        </div>
+
+        <div id="pubDynamicFields" class="form-grid"></div>
+        <div id="pubFormErrSummary" class="form-err-summary hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="pubSubmitBtn" style="margin-top:8px;">
+          Submit Details for ID Card
+        </button>
+      </form>
+    </div>
+
+    <div id="pubDoneBox" class="card-box hidden" style="text-align:center;padding:28px 18px;">
+      <div style="font-size:42px;margin-bottom:8px;">✅</div>
+      <h2 style="margin:0 0 6px;">Details Submitted!</h2>
+      <p style="color:var(--muted);margin:0 0 16px;">Your ID card details and photo have been sent to the card vendor for printing.</p>
+      <button type="button" class="btn btn-secondary" id="btnSubmitAnother">Submit Another Person</button>
+    </div>
+  </div>
+
+  <!-- Crop Modal -->
+  <dialog id="pubCropDlg">
+    <div class="modal-wrap">
+      <div class="modal-head">
+        <h3>Adjust Photo</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCloseCrop">✕</button>
+      </div>
+      <div class="modal-body crop-box">
+        <canvas id="pubCropCanvas" width="280" height="340" style="border-radius:12px;border:2px solid #1d4ed8;touch-action:none;"></canvas>
+        <div class="field" style="width:100%;">
+          <label>Zoom</label>
+          <input type="range" id="pubCropZoom" min="0.5" max="3.5" step="0.05" value="1" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" id="btnApplyPubCrop">Use This Photo</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/static/js/validators.js?v=21"></script>
+  <script>
+    const token = location.pathname.split("/").filter(Boolean).pop();
+    let project = null;
+    let croppedDataUrl = "";
+    let cropImg = null;
+    let cropState = { x: 0, y: 0, scale: 1, dragging: false, lx: 0, ly: 0 };
+
+    async function loadForm() {
+      const res = await fetch(`/api/public/${encodeURIComponent(token)}`);
+      if (!res.ok) {
+        document.getElementById("pubOrgName").textContent = "Invalid or Expired Form Link";
+        document.getElementById("pubCardBox").classList.add("hidden");
+        return;
+      }
+      const data = await res.json();
+      project = data.project;
+      document.getElementById("pubHeader").style.background = project.accent_color || "#1d4ed8";
+      document.getElementById("pubOrgName").textContent = project.org_name || project.name;
+      document.getElementById("pubOrgSub").textContent = project.org_subtitle || "ID Card Information Form";
+      if (project.logo_data) {
+        const logo = document.getElementById("pubLogo");
+        logo.src = project.logo_data;
+        logo.classList.remove("hidden");
+      }
+
+      const container = document.getElementById("pubDynamicFields");
+      container.innerHTML = "";
+      const seen = new Set();
+      [...(project.fields || []), ...(project.back_fields || [])].forEach((f) => {
+        if (seen.has(f.key)) return;
+        seen.add(f.key);
+        const div = document.createElement("div");
+        div.className = "field";
+        const lbl = document.createElement("label");
+        lbl.textContent = f.label + (f.required ? " *" : "");
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.dataset.key = f.key;
+        if (f.required) inp.required = true;
+        inp.placeholder = `Enter ${f.label}`;
+        if (window.FieldRules) {
+          window.FieldRules.bindInputRule(inp, { key: f.key, label: f.label, required: Boolean(f.required), getProject: () => project });
+        }
+        div.append(lbl, inp);
+        container.appendChild(div);
+      });
+      if (window.FieldRules) {
+        window.FieldRules.bindInputRule(document.getElementById("pubCode"), { key: "card_code", label: "ID / Roll / Employee No", rule: "code", required: false, getProject: () => project });
+        window.FieldRules.bindInputRule(document.getElementById("pubName"), { key: "full_name", label: "Full Name", rule: "name", required: true, getProject: () => project });
+      }
+    }
+
+    function drawPubCrop() {
+      if (!cropImg) return;
+      const canvas = document.getElementById("pubCropCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const base = Math.max(canvas.width / cropImg.width, canvas.height / cropImg.height);
+      const s = base * cropState.scale;
+      const dw = cropImg.width * s;
+      const dh = cropImg.height * s;
+      const dx = (canvas.width - dw) / 2 + cropState.x;
+      const dy = (canvas.height - dh) / 2 + cropState.y;
+      ctx.drawImage(cropImg, dx, dy, dw, dh);
+    }
+
+    function handlePubFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          cropImg = img;
+          cropState = { x: 0, y: 0, scale: 1, dragging: false, lx: 0, ly: 0 };
+          document.getElementById("pubCropZoom").value = 1;
+          drawPubCrop();
+          document.getElementById("pubCropDlg").showModal();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    document.getElementById("pubPhotoInput").addEventListener("change", handlePubFile);
+    document.getElementById("pubPhotoCamInput").addEventListener("change", handlePubFile);
+
+    const pCanvas = document.getElementById("pubCropCanvas");
+    pCanvas.addEventListener("pointerdown", (e) => {
+      cropState.dragging = true;
+      cropState.lx = e.clientX;
+      cropState.ly = e.clientY;
+      pCanvas.setPointerCapture(e.pointerId);
+    });
+    pCanvas.addEventListener("pointermove", (e) => {
+      if (!cropState.dragging) return;
+      cropState.x += e.clientX - cropState.lx;
+      cropState.y += e.clientY - cropState.ly;
+      cropState.lx = e.clientX;
+      cropState.ly = e.clientY;
+      drawPubCrop();
+    });
+    pCanvas.addEventListener("pointerup", () => { cropState.dragging = false; });
+
+    document.getElementById("pubCropZoom").addEventListener("input", (e) => {
+      cropState.scale = Number(e.target.value);
+      drawPubCrop();
+    });
+    document.getElementById("btnCloseCrop").addEventListener("click", () => {
+      document.getElementById("pubCropDlg").close();
+    });
+    document.getElementById("btnApplyPubCrop").addEventListener("click", () => {
+      // Export crisp 450x540 JPEG
+      const out = document.createElement("canvas");
+      out.width = 450;
+      out.height = 540;
+      const octx = out.getContext("2d");
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, out.width, out.height);
+      const base = Math.max(out.width / cropImg.width, out.height / cropImg.height);
+      const s = base * cropState.scale;
+      const ratio = out.width / pCanvas.width;
+      const dw = cropImg.width * s;
+      const dh = cropImg.height * s;
+      octx.drawImage(cropImg, (out.width - dw) / 2 + cropState.x * ratio, (out.height - dh) / 2 + cropState.y * ratio, dw, dh);
+      croppedDataUrl = out.toDataURL("image/jpeg", 0.92);
+      document.getElementById("pubPhotoPreview").src = croppedDataUrl;
+      document.getElementById("pubCropDlg").close();
+    });
+
+    document.getElementById("pubForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pubErrBox = document.getElementById("pubFormErrSummary");
+      if (pubErrBox) { pubErrBox.classList.add("hidden"); pubErrBox.textContent = ""; }
+      if (window.FieldRules) {
+        const specs = [
+          { el: document.getElementById("pubCode"), key: "card_code", label: "ID / Roll / Employee No", rule: "code", required: false },
+          { el: document.getElementById("pubName"), key: "full_name", label: "Full Name", rule: "name", required: true },
+          ...[...document.querySelectorAll("#pubDynamicFields input")].map((el) => ({ el })),
+        ];
+        const check = window.FieldRules.validateFormInputs(specs, project || { category: "school" });
+        if (!check.ok) {
+          if (pubErrBox) {
+            pubErrBox.textContent = `❌ ${check.errors.length} galat entry hai: ${check.errors[0]}`;
+            pubErrBox.classList.remove("hidden");
+          }
+          if (check.firstBad) check.firstBad.focus();
+          return;
+        }
+      }
+      if (!croppedDataUrl) {
+        alert("Please upload/take a photo first.");
+        return;
+      }
+      const btn = document.getElementById("pubSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      const fields = {};
+      document.querySelectorAll("#pubDynamicFields input").forEach((inp) => {
+        fields[inp.dataset.key] = inp.value.trim();
+      });
+      const res = await fetch(`/api/public/${encodeURIComponent(token)}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          card_code: document.getElementById("pubCode").value.trim(),
+          full_name: document.getElementById("pubName").value.trim(),
+          fields,
+          photo_data: croppedDataUrl,
+        }),
+      });
+      btn.disabled = false;
+      btn.textContent = "Submit Details for ID Card";
+      if (res.ok) {
+        document.getElementById("pubCardBox").classList.add("hidden");
+        document.getElementById("pubDoneBox").classList.remove("hidden");
+      } else {
+        alert("Could not submit. Please check inputs.");
+      }
+    });
+
+    document.getElementById("btnSubmitAnother").addEventListener("click", () => {
+      document.getElementById("pubForm").reset();
+      croppedDataUrl = "";
+      document.getElementById("pubPhotoPreview").removeAttribute("src");
+      document.getElementById("pubDoneBox").classList.add("hidden");
+      document.getElementById("pubCardBox").classList.remove("hidden");
+    });
+
+    loadForm();
+  </script>
+</body>
+</html>

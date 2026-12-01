@@ -1,0 +1,17 @@
+{
+  "name": "ZeroInk — Smart ID & Print Studio",
+  "short_name": "ZeroInk",
+  "description": "ZeroInk: Bulk & Single ID Card Studio, Serial Photo Snapper & 300 DPI Print Exporter",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

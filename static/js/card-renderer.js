@@ -967,13 +967,15 @@
       y += Math.max(44, lines.length * 28 + 18);
     }
 
+    const customLayout = project.custom_layout || {};
+    const showBarcode = Boolean(customLayout.show_barcode) && Boolean(global.BarcodeStudio);
     if (project.show_qr && global.QRStudio) {
-      const qrSize = isPortrait ? 210 : 184;
+      const qrSize = isPortrait ? (showBarcode ? 174 : 210) : (showBarcode ? 156 : 184);
       const qrX = isPortrait ? (W - qrSize) / 2 : W - qrSize - 48;
-      const qrY = isPortrait ? Math.max(y + 18, H - 470) : 136;
+      const qrY = isPortrait ? Math.max(y + 14, H - (showBarcode ? 518 : 470)) : 126;
 
       ctx.save();
-      roundRectPath(ctx, qrX - 14, qrY - 14, qrSize + 28, qrSize + 52, 16);
+      roundRectPath(ctx, qrX - 14, qrY - 14, qrSize + 28, qrSize + 48, 16);
       ctx.fillStyle = "#f8fafc";
       ctx.fill();
       ctx.lineWidth = 2;
@@ -981,13 +983,34 @@
       ctx.stroke();
       ctx.restore();
 
-      const qrPayload = `${project.org_name || ""}|${card.card_code || card.id}|${card.full_name || ""}`;
+      const cardIdStr = String(card.id || "");
+      const isSavedRealCard = Boolean(cardIdStr && cardIdStr !== "studio_preview" && !cardIdStr.startsWith("sample"));
+      const rawBase = (global.ZEROINK_API_BASE || (global.location && /^https?:/.test(global.location.origin) ? global.location.origin : "") || "").replace(/\/+$/, "");
+      const qrPayload = isSavedRealCard && rawBase
+        ? `${rawBase}/verify/${encodeURIComponent(cardIdStr)}`
+        : `${project.org_name || ""}|${card.card_code || card.id || ""}|${card.full_name || ""}`;
       global.QRStudio.drawQR(ctx, qrPayload, qrX, qrY, qrSize, secondary, "#ffffff");
 
-      ctx.font = "700 18px system-ui, sans-serif";
+      ctx.font = "700 17px system-ui, sans-serif";
       ctx.fillStyle = "#475569";
       ctx.textAlign = "center";
       ctx.fillText(card.card_code || "SCAN VERIFY", qrX + qrSize / 2, qrY + qrSize + 20);
+
+      if (showBarcode) {
+        const bcText = String(card.card_code || card.id || "ZEROINK-01").slice(0, 22);
+        const bcW = isPortrait ? Math.min(340, W - 120) : Math.min(260, W - qrSize - 130);
+        const bcH = isPortrait ? 64 : 58;
+        const bcX = isPortrait ? (W - bcW) / 2 : padX;
+        const bcY = isPortrait ? qrY + qrSize + 48 : H - 224;
+        global.BarcodeStudio.drawCode128(ctx, bcText, bcX, bcY, bcW, bcH, "#0f172a", "#ffffff");
+      }
+    } else if (showBarcode) {
+      const bcText = String(card.card_code || card.id || "ZEROINK-01").slice(0, 24);
+      const bcW = isPortrait ? Math.min(380, W - 110) : 340;
+      const bcH = 74;
+      const bcX = (W - bcW) / 2;
+      const bcY = isPortrait ? H - 305 : H - 240;
+      global.BarcodeStudio.drawCode128(ctx, bcText, bcX, bcY, bcW, bcH, "#0f172a", "#ffffff");
     } else if (logoImg) {
       drawContainImage(ctx, logoImg, W / 2 - 60, H / 2 - 40, 120, 120);
     }

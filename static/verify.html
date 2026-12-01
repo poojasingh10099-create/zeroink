@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Verified Digital ID Pass — ZeroInk</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=29" />
+  <style>
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+      padding: 20px 14px 48px;
+      color: #f8fafc;
+    }
+    .pass-wrap {
+      max-width: 420px;
+      margin: 0 auto;
+    }
+    .pass-card {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .pass-head {
+      padding: 20px 18px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pass-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: #ffffff;
+      object-fit: contain;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .verify-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin: -14px auto 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    }
+    .verify-badge.pending {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .pass-body {
+      padding: 0 20px 22px;
+      text-align: center;
+    }
+    .pass-photo {
+      width: 112px;
+      height: 136px;
+      border-radius: 18px;
+      object-fit: cover;
+      border: 3px solid #2563eb;
+      background: #e2e8f0;
+      margin: 4px auto 10px;
+      display: block;
+    }
+    .pass-fields {
+      text-align: left;
+      margin-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+    .pass-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px dashed #e2e8f0;
+      padding-bottom: 6px;
+    }
+    .pass-row span { color: #64748b; font-weight: 600; }
+    .pass-row strong { color: #0f172a; text-align: right; }
+    .pass-foot {
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      padding: 12px 18px;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .powered-by {
+      display: block;
+      text-align: center;
+      margin-top: 16px;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="pass-wrap">
+    <div id="passCard" class="pass-card">
+      <div id="passHead" class="pass-head" style="background:#1d4ed8;">
+        <img id="passLogo" class="pass-logo hidden" alt="Org Logo" />
+        <div>
+          <h2 id="passOrg" style="margin:0;font-size:17px;letter-spacing:0.01em;">Verifying ID Card...</h2>
+          <small id="passOrgSub" style="opacity:0.88;font-size:12px;"></small>
+        </div>
+      </div>
+
+      <div class="pass-body">
+        <div id="verifyBadge" class="verify-badge">⏳ Checking Status...</div>
+        <img id="passPhoto" class="pass-photo" alt="Portrait Photo" />
+        <h1 id="passName" style="margin:6px 0 4px;font-size:21px;font-weight:850;">—</h1>
+        <div id="passCode" style="display:inline-block;padding:4px 12px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-weight:800;font-size:13px;">ID: —</div>
+
+        <div id="passFields" class="pass-fields"></div>
+      </div>
+
+      <div class="pass-foot">
+        <a id="passCallBtn" href="#" class="btn btn-secondary btn-sm hidden" style="text-decoration:none;">📞 Call Helpline</a>
+        <button type="button" id="btnShareDigitalPass" class="btn btn-primary btn-sm">📤 Share Digital ID</button>
+      </div>
+    </div>
+
+    <a href="/" class="powered-by">Verified Digital ID Powered by <strong>ZeroInk Studio</strong> — Create Free ID Cards</a>
+  </div>
+
+  <script>
+    const cardId = location.pathname.split("/").filter(Boolean).pop();
+    const EMPTY_AVATAR = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 96'%3E%3Crect width='80' height='96' fill='%23e2e8f0'/%3E%3Ccircle cx='40' cy='34' r='16' fill='%2394a3b8'/%3E%3Cpath d='M16 84c2-16 14-24 24-24s22 8 24 24' fill='%2394a3b8'/%3E%3C/svg%3E";
+
+    async function loadVerifiedPass() {
+      const res = await fetch(`/api/public/card/${encodeURIComponent(cardId)}`);
+      const badge = document.getElementById("verifyBadge");
+      if (!res.ok) {
+        document.getElementById("passOrg").textContent = "ID Record Not Found";
+        badge.className = "verify-badge pending";
+        badge.textContent = "⚠️ Unverified or Removed ID";
+        document.getElementById("passPhoto").src = EMPTY_AVATAR;
+        return;
+      }
+      const data = await res.json();
+      const c = data.card;
+      const p = data.project;
+
+      document.getElementById("passHead").style.background = `linear-gradient(135deg, ${p.accent_color || "#1d4ed8"}, ${p.secondary_color || "#0f172a"})`;
+      document.getElementById("passOrg").textContent = p.org_name || p.name;
+      document.getElementById("passOrgSub").textContent = p.org_subtitle || "";
+      if (p.logo_data) {
+        const lg = document.getElementById("passLogo");
+        lg.src = p.logo_data;
+        lg.classList.remove("hidden");
+      }
+
+      const isVerified = c.status === "approved" || c.status === "printed";
+      badge.className = isVerified ? "verify-badge" : "verify-badge pending";
+      badge.textContent = isVerified ? "✅ VERIFIED OFFICIAL ID" : "⏳ PENDING APPROVAL";
+
+      const photo = document.getElementById("passPhoto");
+      photo.src = c.photo_data || EMPTY_AVATAR;
+      photo.style.borderColor = p.accent_color || "#1d4ed8";
+
+      document.getElementById("passName").textContent = c.full_name || "CARD HOLDER";
+      document.getElementById("passCode").textContent = c.card_code ? `ID: ${c.card_code}` : "DIGITAL ID";
+      document.getElementById("passCode").style.color = p.accent_color || "#1d4ed8";
+
+      const box = document.getElementById("passFields");
+      box.innerHTML = "";
+      const allFields = [...(p.fields || []), ...(p.back_fields || [])];
+      const vals = c.fields || {};
+      const seen = new Set();
+      allFields.forEach((f) => {
+        if (seen.has(f.key) || !vals[f.key]) return;
+        seen.add(f.key);
+        const row = document.createElement("div");
+        row.className = "pass-row";
+        const sp = document.createElement("span");
+        sp.textContent = f.label;
+        const st = document.createElement("strong");
+        st.textContent = vals[f.key];
+        row.append(sp, st);
+        box.appendChild(row);
+      });
+      if (p.org_address) {
+        const row = document.createElement("div");
+        row.className = "pass-row";
+        row.innerHTML = `<span>Address</span><strong></strong>`;
+        row.querySelector("strong").textContent = p.org_address;
+        box.appendChild(row);
+      }
+
+      if (p.org_phone) {
+        const call = document.getElementById("passCallBtn");
+        call.href = `tel:${p.org_phone.replace(/\s+/g, "")}`;
+        call.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("btnShareDigitalPass").addEventListener("click", async () => {
+      const shareData = { title: "Verified Digital ID Pass", text: "Official Digital ID Card (ZeroInk):", url: location.href };
+      if (navigator.share) {
+        try { await navigator.share(shareData); return; } catch (_) {}
+      }
+      try {
+        await navigator.clipboard.writeText(location.href);
+        alert("Digital ID link copied!");
+      } catch (_) {}
+    });
+
+    loadVerifiedPass();
+  </script>
+</body>
+</html>

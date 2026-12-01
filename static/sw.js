@@ -1,8 +1,9 @@
-const CACHE_NAME = "zeroink-v28";
+const CACHE_NAME = "zeroink-v29";
 const ASSETS = [
   "/",
   "/static/css/app.css",
   "/static/js/qrcode.js",
+  "/static/js/barcode.js",
   "/static/js/templates.js",
   "/static/js/card-renderer.js",
   "/static/js/pdf-builder.js",
